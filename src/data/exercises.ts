@@ -216,7 +216,7 @@ const defs: Def[] = [
   // Core
   ['1f1bba3d-a8d6-4691-b454-3d36c66e3682', 'plank', 'Plank', 'core', ['shoulders'], 'bodyweight', true,
     ['Rest on your forearms and toes, elbows under shoulders.', 'Hold your body in a straight line.', 'Breathe steadily for the set time.'],
-    ['Squeeze glutes and stomach.', 'Drop to your knees to make it easier.'],
+    ['Squeeze glutes and stomach.', 'Drop to your knees to make it easier.', 'Log the seconds you hold as reps.'],
     ['Hips sagging or piking up.', 'Holding your breath.'],
     ['dead-bug', 'bird-dog']],
   ['9d9d4d97-22e0-4d7e-b063-11c8f9c24b62', 'dead-bug', 'Dead bug', 'core', [], 'bodyweight', true,

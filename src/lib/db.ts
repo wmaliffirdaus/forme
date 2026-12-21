@@ -1,0 +1,66 @@
+import Dexie, { type EntityTable } from 'dexie';
+import type {
+  Profile, Program, ProgramExercise, ProgramWorkout, SessionSet, TableName, WorkoutSession
+} from '../domain/types';
+
+/** One pending upload. Keyed by table + row id, so only the latest edit is kept. */
+export interface OutboxEntry {
+  key: string;
+  table: TableName;
+  row_id: string;
+  payload: Record<string, unknown>;
+  queued_at: string;
+  /** Unique per edit: an upload only clears the entry if no newer edit replaced it. */
+  rev: string;
+  /** Set when the server rejected the row for a reason a retry cannot fix. */
+  failed?: { code: string; message: string; at: string };
+}
+
+export interface MetaEntry {
+  key: string;
+  value: string;
+}
+
+export class FormeDB extends Dexie {
+  profiles!: EntityTable<Profile, 'id'>;
+  programs!: EntityTable<Program, 'id'>;
+  program_workouts!: EntityTable<ProgramWorkout, 'id'>;
+  program_exercises!: EntityTable<ProgramExercise, 'id'>;
+  workout_sessions!: EntityTable<WorkoutSession, 'id'>;
+  session_sets!: EntityTable<SessionSet, 'id'>;
+  outbox!: EntityTable<OutboxEntry, 'key'>;
+  meta!: EntityTable<MetaEntry, 'key'>;
+
+  constructor(name = 'forme') {
+    super(name);
+    this.version(1).stores({
+      profiles: 'id',
+      programs: 'id, start_date',
+      program_workouts: 'id, program_id',
+      program_exercises: 'id, program_workout_id',
+      workout_sessions: 'id, status, started_at',
+      session_sets: 'id, session_id, exercise_id',
+      outbox: 'key, table, queued_at',
+      meta: 'key'
+    });
+  }
+}
+
+export const db = new FormeDB();
+
+export const outboxKey = (table: TableName, id: string) => `${table}:${id}`;
+
+export async function getMeta(key: string): Promise<string | undefined> {
+  return (await db.meta.get(key))?.value;
+}
+
+export async function setMeta(key: string, value: string): Promise<void> {
+  await db.meta.put({ key, value });
+}
+
+/** Removes every local row. Used on sign-out and when another user signs in. */
+export async function clearLocalData(database: FormeDB = db): Promise<void> {
+  await database.transaction('rw', database.tables, async () => {
+    await Promise.all(database.tables.map((t) => t.clear()));
+  });
+}

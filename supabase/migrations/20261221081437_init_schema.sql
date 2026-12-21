@@ -29,7 +29,9 @@ security invoker
 set search_path = ''
 as $$
 begin
-  new.synced_at := now();
+  -- clock_timestamp(), not now(): rows written in one transaction get distinct
+  -- values, so a paged pull can never stop in the middle of a tie.
+  new.synced_at := clock_timestamp();
   return new;
 end;
 $$;
