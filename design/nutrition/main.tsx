@@ -454,7 +454,7 @@ function FoodArt({ dim = false }: { dim?: boolean }) {
 function Camera() {
   return (
     <Phone label="7 · Scan: camera"
-      note="Opens straight to the camera. One shutter, gallery for an existing photo, and a hint for a good shot. Photos are not kept unless you choose to.">
+      note="Opens straight to the camera. One shutter, gallery for an existing photo, and a hint for a good shot. FORME doesn't keep the photo.">
       <div className="relative h-full bg-black">
         <div className="absolute inset-x-0 top-0 h-[470px]"><FoodArt /></div>
         <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-12">
@@ -472,7 +472,7 @@ function Camera() {
             <span className="grid size-[78px] place-items-center rounded-full border-[3px] border-ink"><span className="size-[62px] rounded-full bg-ink" /></span>
             <span className="grid size-12 place-items-center rounded-full bg-raised text-muted"><Glyph d="M13 3 6 13h5l-1 8 7-10h-5l1-8Z" size={20} /></span>
           </div>
-          <p className="mt-7 text-center text-xs leading-relaxed text-muted">The photo is sent securely to an AI model to estimate what's on the plate. It isn't stored or used to train models.</p>
+          <p className="mt-7 text-center text-xs leading-relaxed text-muted">The photo is sent securely to an AI model to estimate what's on the plate. FORME doesn't keep it, and it isn't used to train AI models.</p>
         </div>
       </div>
     </Phone>
