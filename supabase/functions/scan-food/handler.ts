@@ -66,7 +66,15 @@ export function corsHeaders(origin: string | null, allowed: string[]): Record<st
 }
 
 const CONF: Confidence[] = ['high', 'medium', 'low'];
-const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '');
+/** Cleans text and shortens it at a word boundary, with an ellipsis, so it never stops mid-word. */
+function str(v: unknown, max: number): string {
+  if (typeof v !== 'string') return '';
+  const t = v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.-]+$/, '')}…`;
+}
 const num = (v: unknown, max: number) => {
   const n = typeof v === 'number' && Number.isFinite(v) ? v : 0;
   return Math.min(max, Math.max(0, Math.round(n * 10) / 10));
@@ -101,10 +109,10 @@ export function sanitiseScan(raw: unknown): ScanResult {
     confidence: recognised ? conf(o.confidence) : 'low',
     meal_name: str(o.meal_name, 80) || items[0]?.name || 'Meal',
     items: recognised ? items : [],
-    balance: str(o.balance, 160),
-    suggestion: str(o.suggestion, 240),
+    balance: str(o.balance, 320),
+    suggestion: str(o.suggestion, 320),
     guesses: (Array.isArray(o.guesses) ? o.guesses : []).map((x) => str(x, 60)).filter(Boolean).slice(0, 4),
-    note: str(o.note, 200)
+    note: str(o.note, 240)
   };
 }
 

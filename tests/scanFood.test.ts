@@ -99,6 +99,15 @@ describe('sanitiseScan', () => {
     expect(r.items[0]!.kcal).toEqual({ low: 0, mid: 900, high: 5000 });
   });
 
+  it('shortens long text at a word, never mid-word', () => {
+    const long = 'A nicely balanced plate with good protein from the chicken, plenty of rice for energy, fresh ulam for vegetables, and moderate fat from the coconut gravy and crackers. '.repeat(3);
+    const r = sanitiseScan({ ...good, balance: long });
+    expect(r.balance.length).toBeLessThanOrEqual(320);
+    expect(r.balance.endsWith('…')).toBe(true);
+    expect(r.balance).not.toMatch(/\s\S{1,2}…$/);
+    expect(sanitiseScan({ ...good, balance: 'Short and kind.' }).balance).toBe('Short and kind.');
+  });
+
   it('treats junk as not recognised', () => {
     expect(sanitiseScan('nope').recognised).toBe(false);
     expect(sanitiseScan({ recognised: true, items: [] }).recognised).toBe(false);
