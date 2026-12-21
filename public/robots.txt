@@ -1,0 +1,5 @@
+# FORME is a private app: only the welcome page is public.
+User-agent: *
+Allow: /$
+Allow: /welcome
+Disallow: /

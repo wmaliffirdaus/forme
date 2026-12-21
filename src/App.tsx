@@ -1,5 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { UpdateBanner } from './components/UpdateBanner';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { TabLayout } from './components/TabBar';
 import { Button, Empty, Spinner } from './components/ui';
@@ -7,10 +9,10 @@ import { useProfile } from './lib/hooks';
 import { supabaseConfigured } from './lib/supabase';
 import { Welcome } from './screens/Welcome';
 import { Login, Register, ForgotPassword, ResetPassword } from './screens/Auth';
-import { Home } from './screens/Home';
 
 // Less-used screens load on demand; the service worker precaches them all,
 // so they still open offline.
+const Home = lazy(() => import('./screens/Home').then((m) => ({ default: m.Home })));
 const Onboarding = lazy(() => import('./screens/Onboarding'));
 const Planner = lazy(() => import('./screens/Planner'));
 const WorkoutEditor = lazy(() => import('./screens/WorkoutEditor'));
@@ -78,12 +80,20 @@ function PublicOnly({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Resets the error boundary when the user navigates elsewhere. */
+function ScreenBoundary({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>;
+}
+
 export default function App() {
   if (!supabaseConfigured) return <SetupNeeded />;
   return (
     <AuthProvider>
       <BrowserRouter>
-        <div className="mx-auto min-h-dvh max-w-[520px]">
+        <main className="mx-auto min-h-dvh max-w-[520px]">
+          <UpdateBanner />
+          <ScreenBoundary>
           <Suspense fallback={<Spinner />}>
             <Routes>
               <Route path="/welcome" element={<PublicOnly><Welcome /></PublicOnly>} />
@@ -114,7 +124,8 @@ export default function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
-        </div>
+          </ScreenBoundary>
+        </main>
       </BrowserRouter>
     </AuthProvider>
   );

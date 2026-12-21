@@ -6,7 +6,7 @@
 // Run: npm run test:e2e
 import { createRequire } from 'node:module';
 import { spawn, execSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -14,6 +14,7 @@ const MOCK = 'http://127.0.0.1:54399';
 const PORT = 4179;
 const APP = `http://localhost:${PORT}`;
 const OUT = new URL('./artifacts/', import.meta.url).pathname;
+const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 mkdirSync(OUT, { recursive: true });
 
 // ---------------------------------------------------------------- build + serve
@@ -21,7 +22,7 @@ execSync('npx vite build --outDir dist-e2e --emptyOutDir --minify false', {
   stdio: 'inherit',
   env: { ...process.env, VITE_SUPABASE_URL: MOCK, VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_e2e_mock', VITE_ENABLE_GOOGLE: 'false' }
 });
-const server = spawn('npx', ['vite', 'preview', '--outDir', 'dist-e2e', '--port', String(PORT), '--strictPort'], { stdio: 'pipe', detached: true });
+const server = spawn('npx', ['vite', 'preview', '--outDir', 'dist-e2e', '--port', String(PORT), '--strictPort'], { stdio: 'pipe', detached: true, env: { ...process.env, VITE_SUPABASE_URL: MOCK } });
 const stopServer = () => { try { process.kill(-server.pid, 'SIGTERM'); } catch {} };
 await new Promise((resolve, reject) => {
   server.stdout.on('data', (d) => String(d).includes(String(PORT)) && resolve());
@@ -44,6 +45,7 @@ const store = new Map(); // table -> Map(id -> row)
 let clock = Date.now();
 let offline = false;
 let upserts = 0;
+let deleteDeployed = false;
 const table = (t) => store.get(t) ?? store.set(t, new Map()).get(t);
 
 async function mock(route) {
@@ -57,6 +59,13 @@ async function mock(route) {
   if (url.pathname === '/auth/v1/signup' || url.pathname === '/auth/v1/token') return json(200, session);
   if (url.pathname === '/auth/v1/user') return json(200, user);
   if (url.pathname === '/auth/v1/logout') return route.fulfill({ status: 204 });
+  if (url.pathname === '/functions/v1/delete-account') {
+    if (!deleteDeployed) return json(404, { message: 'Function not found' });
+    assert.equal(req.headers().authorization, `Bearer ${token}`, 'delete is called with the user token');
+    assert.deepEqual(req.postDataJSON(), { confirm: 'DELETE' });
+    for (const t of store.values()) for (const [id, row] of t) if (row.user_id === USER_ID) t.delete(id);
+    return json(200, { deleted: true });
+  }
   const m = url.pathname.match(/^\/rest\/v1\/(\w+)$/);
   if (m) {
     const t = table(m[1]);
@@ -90,9 +99,10 @@ await context.addInitScript(() => {
   const show = (r) => { try { return r instanceof Error ? `${r.name}: ${r.message}\n${r.stack}` : `${typeof r} ${JSON.stringify(r)} ${String(r)}`; } catch { return String(r); } };
   window.addEventListener('unhandledrejection', (e) => console.error('[unhandledrejection]', show(e.reason)));
   window.addEventListener('error', (e) => console.error('[error]', e.message, show(e.error)));
+  document.addEventListener('securitypolicyviolation', (e) => console.error('[csp]', e.violatedDirective, e.blockedURI));
 });
 page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
-page.on('console', (m) => m.type() === 'error' && !/internetdisconnected|Failed to fetch|ERR_INTERNET/i.test(m.text()) && errors.push(`${m.text()} @ ${JSON.stringify(m.location())} ${m.args().length}`));
+page.on('console', (m) => m.type() === 'error' && !/internetdisconnected|Failed to fetch|ERR_INTERNET/i.test(m.text()) && !(/status of 404/.test(m.text()) && /delete-account/.test(m.location().url ?? '')) && errors.push(`${m.text()} @ ${JSON.stringify(m.location())} ${m.args().length}`));
 
 let step = 0;
 async function check(name, fn) {
@@ -111,11 +121,64 @@ const waitFor = async (pred, ms = 10000) => {
   throw new Error('timed out waiting for condition');
 };
 
+// Every app route pattern; any internal link must match one of these.
+const ROUTES = [
+  /^\/$/, /^\/(welcome|login|register|forgot-password|reset-password|onboarding)$/,
+  /^\/(workout|exercises|progress|profile|recovery|journal|coach|comeback|report|achievements|timeline)$/,
+  /^\/live\/[\w-]+$/, /^\/workout\/[\w-]+$/, /^\/exercises\/[\w-]+$/, /^\/progress\/session\/[\w-]+$/, /^\/journal\/[\w-]+$/
+];
+const linkProblems = new Set();
+/** Waits until no loading spinner is showing; fails if a screen never finishes loading. */
+async function settled(p, label) {
+  await p.waitForLoadState('networkidle');
+  await p.locator('[role="status"]', { hasText: /^Loading$/ }).first().waitFor({ state: 'detached', timeout: 10000 })
+    .catch(() => { throw new Error(`${label} is stuck on Loading`); });
+  await p.waitForTimeout(100);
+}
+async function auditPage(p, label) {
+  // Accessibility: no serious or critical axe violations.
+  await p.evaluate(AXE);
+  const result = await p.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }));
+  const bad = result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert.deepEqual(bad.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`), [], `axe on ${label}`);
+  // Layout: nothing wider than the screen.
+  const overflow = await p.evaluate(() => {
+    const w = document.documentElement.clientWidth;
+    const out = [];
+    if (document.documentElement.scrollWidth > w + 1) out.push(`page scrollWidth ${document.documentElement.scrollWidth} > ${w}`);
+    for (const el of document.querySelectorAll('body *')) {
+      const r = el.getBoundingClientRect();
+      if (r.width && r.right > w + 1 && getComputedStyle(el).position !== 'fixed' && !el.closest('[data-scroll-x], .overflow-x-auto, .overflow-hidden')) {
+        out.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)} right=${Math.round(r.right)}`);
+      }
+    }
+    return out.slice(0, 5);
+  });
+  assert.deepEqual(overflow, [], `no horizontal overflow on ${label}`);
+  // Links: every internal link goes to a real screen.
+  for (const href of await p.$$eval('a[href^="/"]', (as) => as.map((a) => a.getAttribute('href')))) {
+    const path = href.split(/[?#]/)[0];
+    if (!ROUTES.some((r) => r.test(path))) linkProblems.add(`${label} → ${href}`);
+  }
+}
+
 try {
+  await check('security headers are served and the CSP allows nothing inline', async () => {
+    const res = await page.goto(APP);
+    const h = res.headers();
+    assert.match(h['content-security-policy'], /script-src 'self'/);
+    assert.match(h['content-security-policy'], /frame-ancestors 'none'/);
+    assert.match(h['content-security-policy'], new RegExp(`connect-src 'self' ${MOCK.replace(/[./]/g, '\\$&')}`));
+    assert.equal(h['x-content-type-options'], 'nosniff');
+    assert.equal(h['x-frame-options'], 'DENY');
+    assert.equal(h['referrer-policy'], 'strict-origin-when-cross-origin');
+  });
+
   await check('signed-out visitor lands on Welcome', async () => {
     await page.goto(APP);
     await page.getByRole('heading', { name: /Simple training/ }).waitFor();
     await shot('01-welcome');
+    await auditPage(page, 'welcome');
   });
 
   await check('register validates input, then creates the account', async () => {
@@ -125,6 +188,7 @@ try {
     await page.getByLabel('Name').fill('Sam');
     await page.getByLabel('Email').fill('e2e@example.com');
     await page.getByLabel('Password').fill('correct-horse-battery');
+    await auditPage(page, 'register');
     await shot('02-register');
     await page.getByRole('button', { name: 'Create account' }).click();
     await page.getByRole('heading', { name: "Let's set up your training" }).waitFor();
@@ -420,6 +484,68 @@ try {
     await shot('23-timeline');
   });
 
+  await check('every screen: accessible, fits 320 px to tablet and landscape, links resolve', async () => {
+    const paths = ['/', '/workout', '/exercises', '/progress', '/profile', '/recovery', '/journal', '/coach', '/comeback', '/report', '/achievements', '/timeline'];
+    await page.goto(`${APP}/workout`);
+    paths.push(await page.locator('a[href^="/workout/"]').first().getAttribute('href'));
+    paths.push('/exercises/goblet-squat');
+    await page.goto(`${APP}/journal`);
+    paths.push(await page.locator('a[href^="/journal/"]').first().getAttribute('href'));
+    await page.goto(`${APP}/progress`);
+    await page.getByRole('tab', { name: 'History' }).click();
+    paths.push(await page.locator('a[href^="/progress/session/"]').first().getAttribute('href'));
+    const sizes = [[390, 844], [320, 568], [768, 1024], [844, 390]];
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      for (const path of paths) {
+        await page.goto(`${APP}${path}`);
+        await settled(page, `${path} at ${width}px`);
+        assert.ok((await page.locator('h1, h2, [role="heading"]').count()) > 0, `${path} shows content`);
+        assert.ok(!(await page.getByRole('alert').filter({ hasText: /Something went wrong|couldn't load/ }).count()), `${path} renders`);
+        if (width === 390) await auditPage(page, path);
+        else {
+          const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          assert.ok(wide <= 1, `${path} at ${width}px overflows by ${wide}px`);
+        }
+      }
+      if (width === 320) { await page.goto(APP); await settled(page, 'home'); await shot('24-home-320'); }
+      if (width === 768) { await page.goto(`${APP}/progress`); await settled(page, 'progress'); await shot('25-progress-768'); }
+      if (width === 844) { await page.goto(`${APP}/coach`); await settled(page, 'coach'); await shot('26-coach-landscape'); }
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.deepEqual([...linkProblems], [], 'internal links point at real screens');
+  });
+
+  await check('download my data exports everything as JSON', async () => {
+    await page.goto(`${APP}/profile`);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download my data' }).click()]);
+    assert.match(download.suggestedFilename(), /^forme-export-\d{4}-\d{2}-\d{2}\.json$/);
+    const doc = JSON.parse(readFileSync(await download.path(), 'utf8'));
+    assert.equal(doc.app, 'FORME');
+    assert.equal(doc.data.workout_sessions.length, 2);
+    assert.equal(doc.data.session_sets.length, 3);
+    assert.equal(doc.data.journal_entries.length, 1);
+    assert.equal(doc.data.recovery_checkins.length, 1);
+    assert.ok(doc.data.user_achievements.length >= 3);
+    assert.ok(!('outbox' in doc.data) && !('meta' in doc.data), 'only user data, no internals');
+  });
+
+  await check('install card appears only when the browser offers installation', async () => {
+    await page.goto(`${APP}/profile`);
+    assert.equal(await page.getByLabel('Install FORME').count(), 0, 'hidden without an install prompt');
+    await page.evaluate(() => {
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      e.prompt = async () => { window.__prompted = true; };
+      e.userChoice = Promise.resolve({ outcome: 'accepted' });
+      window.dispatchEvent(e);
+    });
+    await page.getByLabel('Install FORME').waitFor();
+    await shot('27-install');
+    await page.getByLabel('Install FORME').getByRole('button', { name: 'Install' }).click();
+    await page.getByLabel('Install FORME').waitFor({ state: 'detached' });
+    assert.ok(await page.evaluate(() => window.__prompted), 'the browser prompt was shown');
+  });
+
   await check('a second device downloads the same data', async () => {
     const other = await browser.newContext({ viewport: { width: 390, height: 844 } });
     await other.route(`${MOCK}/**`, mock);
@@ -435,6 +561,16 @@ try {
     await p2.getByText('2 sets').waitFor();
     await p2.goto(`${APP}/journal`);
     await p2.getByText('Squats felt solid.').waitFor();
+    // Offline: a screen this device never opened still loads from the service worker.
+    await p2.evaluate(() => navigator.serviceWorker.ready);
+    await p2.reload();
+    await p2.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await other.setOffline(true);
+    await p2.goto(`${APP}/report`);
+    await p2.getByRole('heading', { name: 'Weekly report' }).waitFor();
+    await p2.goto(`${APP}/timeline`);
+    await p2.getByText('Started the Gym Comeback').waitFor();
+    await other.setOffline(false);
     const badgeCount = table('user_achievements').size;
     await p2.goto(`${APP}/achievements`);
     await p2.getByLabel('First step: earned').waitFor();
@@ -457,6 +593,80 @@ try {
       return (await count('workout_sessions')) + (await count('session_sets'));
     });
     assert.equal(left, 0);
+  });
+
+  await check('a screen that fails to load shows a calm recovery message', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    await ctx.route(`${MOCK}/**`, mock);
+    await ctx.route('**/assets/Timeline-*.js', (r) => r.abort('internetdisconnected'));
+    const p3 = await ctx.newPage();
+    await p3.goto(`${APP}/login`);
+    await p3.getByLabel('Email').fill('e2e@example.com');
+    await p3.getByLabel('Password').fill('correct-horse-battery');
+    await p3.getByRole('button', { name: 'Sign in' }).click();
+    await p3.getByRole('heading', { name: /Sam/ }).waitFor();
+    await p3.goto(`${APP}/timeline`);
+    await p3.getByRole('alert').getByText("This screen couldn't load").waitFor();
+    assert.equal(await p3.getByText(/at \w+ \(|TypeError|stack/i).count(), 0, 'no technical details shown');
+    await p3.screenshot({ path: `${OUT}28-error.png` });
+    await p3.getByRole('button', { name: 'Go home' }).click();
+    await p3.getByRole('heading', { name: /Sam/ }).waitFor();
+    await ctx.close();
+  });
+
+  await check('account deletion says so when the server function is not deployed', async () => {
+    await page.goto(`${APP}/login`);
+    await page.getByLabel('Email').fill('e2e@example.com');
+    await page.getByLabel('Password').fill('correct-horse-battery');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('heading', { name: /Sam/ }).waitFor();
+    await page.goto(`${APP}/profile`);
+    await page.getByRole('button', { name: 'Delete account' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
+    const confirmBtn = dialog.getByRole('button', { name: 'Delete account permanently' });
+    assert.ok(await confirmBtn.isDisabled(), 'disabled until DELETE is typed');
+    await dialog.getByLabel('Type DELETE to confirm').fill('delete');
+    assert.ok(await confirmBtn.isDisabled(), 'must be exactly DELETE');
+    await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
+    await shot('29-delete');
+    await confirmBtn.click();
+    await dialog.getByText('Account deletion is not set up on the server yet. Nothing was deleted.').waitFor();
+    assert.ok(table('workout_sessions').size === 2, 'nothing deleted');
+  });
+
+  await check('account deletion removes the account on the server and this device', async () => {
+    deleteDeployed = true;
+    const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
+    await dialog.getByRole('button', { name: 'Delete account permanently' }).click();
+    await page.getByRole('heading', { name: /Simple training/ }).waitFor();
+    const left = [...store.values()].reduce((n, t) => n + [...t.values()].filter((r) => r.user_id === USER_ID).length, 0);
+    assert.equal(left, 0, 'no rows left on the server');
+    const local = await page.evaluate(async () => {
+      const req = indexedDB.open('forme');
+      const dbh = await new Promise((r) => (req.onsuccess = () => r(req.result)));
+      const names = [...dbh.objectStoreNames];
+      const tx = dbh.transaction(names, 'readonly');
+      const counts = await Promise.all(names.map((n) => new Promise((r) => (tx.objectStore(n).count().onsuccess = (e) => r(e.target.result)))));
+      return counts.reduce((a, b) => a + b, 0);
+    });
+    assert.equal(local, 0, 'nothing left on this device');
+  });
+
+  await check('a new version waits for the user, then updates on tap', async () => {
+    await page.goto(APP);
+    await page.getByRole('heading', { name: /Simple training/ }).waitFor();
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    assert.equal(await page.getByText('A new version of FORME is ready.').count(), 0);
+    // "Deploy" a new version: any change to sw.js makes the browser install it.
+    appendFileSync(new URL('../dist-e2e/sw.js', import.meta.url), `\n// e2e update ${Date.now()}\n`);
+    await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
+    await page.getByText('A new version of FORME is ready.').waitFor({ timeout: 15000 });
+    await shot('30-update');
+    const before = await page.evaluate(() => navigator.serviceWorker.controller.scriptURL + performance.timeOrigin);
+    await page.getByRole('button', { name: 'Update' }).click();
+    await page.waitForFunction((b) => navigator.serviceWorker.controller && navigator.serviceWorker.controller.scriptURL + performance.timeOrigin !== b, before, { timeout: 15000 });
+    await page.getByRole('heading', { name: /Simple training/ }).waitFor();
+    assert.equal(await page.getByText('A new version of FORME is ready.').count(), 0, 'banner gone after updating');
   });
 
   assert.deepEqual(errors, [], `no page errors: ${errors.join('\n')}`);

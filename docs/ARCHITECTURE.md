@@ -57,9 +57,18 @@ Deletes are soft (`deleted_at`), so they sync like any other edit.
 - **Coach safety rules:** increases need two complete sessions at the same weight, good recovery (no soreness ≥ 4 or energy ≤ 2 in the last 3 days) and, in a comeback, the Build phase. A session where less than half the planned exercises were logged is not used as evidence that an exercise was skipped. Suggestions are applied only by a tap; dismissed ones are remembered on the device (`meta` table, last 200).
 - **Achievements:** stored in `user_achievements` with a row id derived from user and key (SHA-256 → UUID), so two offline devices earning the same badge write the same row; the database also enforces one row per `(user_id, key)`. Badges are only added, never removed, even if the workout behind them is later deleted.
 
+## Security, privacy and updates (Phase 4)
+
+- **Headers** come from one file, `security-headers.mjs`. It generates `public/_headers` (Netlify, Cloudflare Pages) and `vercel.json`, and the local preview server uses it too, so the end-to-end tests run under the real Content-Security-Policy. A unit test fails if the deploy files drift.
+- **Account deletion** is the Edge Function `supabase/functions/delete-account`. The handler (`handler.ts`) is plain TypeScript with its rules unit-tested; `index.ts` wires it to Supabase. It reads the user from the verified access token, never from the request body, needs `{"confirm":"DELETE"}`, accepts only POST, can restrict origins (`ALLOWED_ORIGINS`), and returns generic errors. Deleting the auth user cascades through every user table.
+- **Export** writes every synced table from IndexedDB (not the outbox or internal metadata) to a JSON file in the browser; nothing is sent anywhere.
+- **Service worker** uses `registerType: 'prompt'`: an update is downloaded, then waits for the user's tap (`UpdateBanner`). Open apps check for updates hourly.
+- **Error boundary** around all screens; it resets when the user navigates elsewhere.
+
 ## Known limits
 
-- The main bundle is about 140 KB gzipped, mostly `supabase-js`. The chart chunk (about 125 KB gzipped) loads only on Progress and Recovery. Both are precached for offline use.
-- `npm audit` reports 4 moderate advisories in `workbox-build` → `minimatch`. They affect the build tool only, not the shipped app. The suggested fix downgrades the PWA plugin, so it was not applied.
-- Self-service account deletion is not built (it needs a server-side function with the secret key).
+- The first download is about 122 KB gzipped, mostly `supabase-js`, React and React Router. Replacing `supabase-js` with its auth, database and functions sub-packages was measured and saved only 3 KB, so it was not kept. The chart chunk (about 125 KB gzipped) loads only on Progress and Recovery. Everything is precached for offline use.
+- `npm audit` reports 4 moderate advisories in `workbox-build` → `minimatch`. They affect the build tool only (`npm audit --omit=dev` is clean). The suggested fix downgrades the PWA plugin, so it was not applied. `npm audit signatures` could not be run in the build environment (its network blocks Sigstore); run it locally.
+- Session tokens are kept in `localStorage` by `supabase-js` (the standard for a browser-only app). The strict CSP is the main defence against a script reading them. Signing out or deleting the account clears them and all local data.
+- Reminders / push notifications are not built.
 - The Smart Coach is deliberately rule-based. An LLM-based coach would need a server-side function, a paid API key and care with health data; it is not built.

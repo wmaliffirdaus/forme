@@ -12,9 +12,9 @@ const TABS: { to: string; label: string; icon: IconName }[] = [
 export function TabLayout() {
   return (
     <>
-      <main className="pb-[calc(84px+env(safe-area-inset-bottom))]">
+      <div className="pb-[calc(84px+env(safe-area-inset-bottom))]">
         <Outlet />
-      </main>
+      </div>
       <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-hair bg-bg/95 backdrop-blur">
         <ul className="mx-auto flex h-[68px] max-w-[520px] items-stretch justify-around px-2">
           {TABS.map((t) => (

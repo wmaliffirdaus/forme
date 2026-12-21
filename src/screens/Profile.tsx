@@ -9,6 +9,8 @@ import { db } from '../lib/db';
 import { DAY_SHORT, WEEK_ORDER } from '../lib/dates';
 import { EQUIPMENT, type Equipment, type Profile } from '../domain/types';
 import { EQUIPMENT_LABEL } from '../components/ExercisePicker';
+import { buildExport, deleteAccountOnServer, downloadText } from '../lib/account';
+import { InstallCard } from '../components/InstallCard';
 
 function timeAgo(iso: string | null): string {
   if (!iso) return 'Not yet';
@@ -24,6 +26,10 @@ export default function ProfileScreen() {
   const profile = useProfile(userId);
   const sync = useSyncStatus();
   const [confirmOut, setConfirmOut] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteText, setDeleteText] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [editingName, setEditingName] = useState(false);
   const [name, setName] = useState('');
   const [failedRows, setFailedRows] = useState<{ key: string; table: string; message: string }[]>([]);
@@ -126,10 +132,18 @@ export default function ProfileScreen() {
       <SectionLabel>Account</SectionLabel>
       <div className="flex flex-col gap-3 px-6">
         <Button variant="secondary" block onClick={() => setConfirmOut(true)}>Sign out</Button>
+        <Button variant="secondary" block onClick={async () => { const { filename, json } = await buildExport(); downloadText(filename, json); }}>
+          Download my data
+        </Button>
         <p className="text-sm text-muted">
-          Your data is private to your account and protected by row-level security. To delete your account and all data, contact the app owner (self-service deletion is not built yet).
+          Your data is private to your account: the server only returns rows you own. The download is a JSON file of everything on this device.
         </p>
+        <Button variant="ghost" block className="text-alert" onClick={() => { setDeleteText(''); setDeleteError(null); setDeleting(true); }}>
+          Delete account
+        </Button>
       </div>
+
+      <InstallCard />
 
       <Sheet open={editingName} onClose={() => setEditingName(false)} title="Your name">
         <form
@@ -142,6 +156,35 @@ export default function ProfileScreen() {
         >
           <Field label="Name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} autoFocus />
           <Button type="submit" block>Save</Button>
+        </form>
+      </Sheet>
+
+      <Sheet open={deleting} onClose={() => !deleteBusy && setDeleting(false)} title="Delete your account?">
+        <p className="text-muted">
+          This permanently deletes your account and every workout, plan, check-in, journal entry and badge, on all devices. It cannot be undone. You can download your data first.
+        </p>
+        <form
+          className="mt-5 flex flex-col gap-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (deleteText !== 'DELETE') return;
+            setDeleteBusy(true);
+            setDeleteError(null);
+            const res = await deleteAccountOnServer();
+            if (res.ok) {
+              await signOut();
+              return;
+            }
+            setDeleteError(res.message);
+            setDeleteBusy(false);
+          }}
+        >
+          <Field label="Type DELETE to confirm" value={deleteText} autoCapitalize="characters" autoComplete="off" onChange={(e) => setDeleteText(e.target.value.trim())} />
+          {deleteError && <Notice tone="error">{deleteError}</Notice>}
+          <Button type="submit" variant="danger" block disabled={deleteText !== 'DELETE' || deleteBusy}>
+            {deleteBusy ? 'Deleting…' : 'Delete account permanently'}
+          </Button>
+          <Button variant="ghost" block disabled={deleteBusy} onClick={() => setDeleting(false)}>Cancel</Button>
         </form>
       </Sheet>
 

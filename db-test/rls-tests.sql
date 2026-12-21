@@ -143,6 +143,21 @@ reset role;
 delete from auth.users where id = '11111111-1111-1111-1111-111111111111';
 select tst.expect_count($q$select 1 from public.session_sets where user_id = '11111111-1111-1111-1111-111111111111'$q$, 0,
   'deleting an account removes all its data');
+do $$
+declare t text; n bigint; total bigint := 0; tables int := 0;
+begin
+  for t in select c.table_name from information_schema.columns c
+           join information_schema.tables x on x.table_schema = c.table_schema and x.table_name = c.table_name and x.table_type = 'BASE TABLE'
+           where c.table_schema = 'public' and c.column_name = 'user_id'
+  loop
+    execute format('select count(*) from public.%I where user_id = %L', t, '11111111-1111-1111-1111-111111111111') into n;
+    total := total + n; tables := tables + 1;
+  end loop;
+  if tables < 9 or total <> 0 then
+    raise exception 'account deletion left % rows across % user tables', total, tables;
+  end if;
+  raise notice 'ok   deleting an account empties all % user tables', tables;
+end $$;
 
 \o
 \echo 'ALL DATABASE TESTS PASSED'

@@ -1,27 +1,39 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
+import { securityHeaders } from './security-headers.mjs';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // Local preview serves the same security headers as production (minus
+  // HSTS), so the end-to-end tests catch any Content-Security-Policy break.
+  preview: {
+    headers: securityHeaders({ supabase: loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_URL || process.env.VITE_SUPABASE_URL, production: false })
+  },
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
-      // Workout data lives in IndexedDB, so taking a new version on the next
-      // launch never loses a session in progress.
-      registerType: 'autoUpdate',
+      // A new version waits for the user's tap (UpdateBanner), so the app
+      // never reloads mid-workout.
+      registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'FORME',
         short_name: 'FORME',
         description: 'Simple training. Meaningful progress.',
         lang: 'en',
+        id: '/',
         start_url: '/',
         scope: '/',
         display: 'standalone',
         orientation: 'portrait',
+        categories: ['health', 'fitness', 'lifestyle'],
+        shortcuts: [
+          { name: 'Plan my week', url: '/workout', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
+          { name: 'Progress', url: '/progress', icons: [{ src: '/icon-192.png', sizes: '192x192' }] }
+        ],
         background_color: '#0B0B0C',
         theme_color: '#0B0B0C',
         icons: [
@@ -44,4 +56,4 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     setupFiles: ['tests/setup.ts']
   }
-});
+}));

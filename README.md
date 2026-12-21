@@ -9,7 +9,7 @@
 | 1 | Auth, dashboard, planner, live gym mode, exercise library, workout history | **Built and tested** (see "What is tested") |
 | 2 | Analytics and charts, personal-record board, journal, recovery check-ins | **Built and tested** |
 | 3 | Smart Coach, Gym Comeback Mode, weekly reports, achievements, comeback timeline | **Built and tested** (the coach is rule-based, see below) |
-| 4 | Offline hardening, performance, install prompt, security and full testing | Partly done: offline logging and sync, PWA install, RLS tests |
+| 4 | Offline, performance, mobile layouts, PWA install, security testing, full functionality testing | **Built and tested** (see "Phase 4" below) |
 
 There is no fake data anywhere: every number on screen comes from what you log.
 
@@ -33,7 +33,14 @@ You need Node 22.22+ and a Supabase project (the free plan is enough).
    - Google sign-in is optional: enable the Google provider, then set `VITE_ENABLE_GOOGLE=true`.
 4. **Start:** `npm install` then `npm run dev`.
 
-To deploy, run `npm run build` and serve `dist/` from any static host with a single-page-app fallback to `index.html` (Netlify, Vercel, Cloudflare Pages). HTTPS is required for installation and the service worker.
+5. **Account deletion (one-off).** Deploy the Edge Function that lets users delete their own account:
+   ```bash
+   npx supabase@3.7.0 functions deploy delete-account
+   npx supabase@3.7.0 secrets set ALLOWED_ORIGINS=https://your-app-domain   # optional but recommended
+   ```
+   Supabase gives the function its secret key at runtime; it is never in this repository or in the app. Until it is deployed, "Delete account" in the app says so and deletes nothing.
+
+**Deploy:** run `npm run build` and upload `dist/` to Netlify, Vercel or Cloudflare Pages. The security headers and the single-page-app fallback ship with the build (`public/_headers`, `public/_redirects`, `vercel.json`). HTTPS is required for installation and the service worker. If you use a Supabase custom domain, add it to `connect-src` in `security-headers.mjs` and run `npm run gen:headers`.
 
 ## Scripts
 
@@ -41,11 +48,12 @@ To deploy, run `npm run build` and serve `dist/` from any static host with a sin
 |---|---|
 | `npm run dev` | Development server |
 | `npm run build` | Type-check and production build (with service worker) |
-| `npm test` | Unit tests (programme builder, units, history, sync engine) |
+| `npm test` | Unit tests (sync, plans, coach, reports, achievements, security headers, account deletion) |
 | `npm run test:db` | Applies the migrations to a throwaway local PostgreSQL and checks every RLS rule |
 | `npm run test:e2e` | Builds the app and runs it in Chromium against an in-memory Supabase mock |
 | `npm run gen:seed` | Regenerates the exercise seed migration from `src/data/exercises.ts` |
 | `npm run gen:icons` | Renders the PWA icons from `public/favicon.svg` |
+| `npm run gen:headers` | Regenerates the deploy header files from `security-headers.mjs` |
 
 ## Phase 3 features
 
@@ -55,11 +63,23 @@ To deploy, run `npm run build` and serve `dist/` from any static host with a sin
 - **Achievements** (`/achievements`): 19 badges (workout milestones, training in different weeks, personal records, comeback, check-ins and journal) and a rotating weekly challenge. Badges are never taken away, missed days never cost anything, and there are no streaks to break.
 - **Timeline** (`/timeline`): programme start, first workout, badges, personal records and completed challenges, by month.
 
+## Phase 4: quality, security and offline
+
+- **Offline:** every screen is precached by the service worker and opens without a connection, even one never visited before; workouts, check-ins and journal entries save locally and upload once when back online. The browser is asked to keep storage persistent.
+- **Updates:** a new version downloads in the background and waits. A banner offers "Update"; the app never reloads by itself, so nothing interrupts a set.
+- **Install:** Profile offers "Install FORME" when the browser supports it (Chrome, Edge, Android), and shows the Share → Add to Home Screen steps on iPhone and iPad Safari. Hidden once installed.
+- **Errors:** a screen that fails shows a plain message with Reload / Go home; no technical details are shown, and saved data is untouched.
+- **Privacy:** "Download my data" (JSON of everything on the device) and "Delete account" (type DELETE; removes the account and all rows on the server, then clears the device).
+- **Security:** strict Content-Security-Policy (no inline or eval script, only Supabase as an API, no framing), HSTS, nosniff, referrer and permissions policies; the build fails if a secret key or a source map would ship (`scripts/check-bundle.mjs`); row-level security tests; `npm audit --omit=dev` reports 0 vulnerabilities.
+- **Performance** (Lighthouse 13.9, simulated mid-range phone on slow 4G, first visit): Performance 96–97, Accessibility 100, Best Practices 100, SEO 100; first paint 0.8 s, largest paint 2.7 s, no layout shift. The first download is about 122 KB gzipped; the Home screen, charts and other screens load on demand and are precached.
+
+**Still not built:** workout reminders / push notifications (they need a push server and scheduled jobs); a light theme.
+
 ## What is tested
 
-- **Unit (64 tests):** sync upload order, retries, rejected rows, edits made during an upload, paging, last-write-wins, no duplicates; the Comeback plan (max 4 days, equipment, eased-in sets); records; units; dates; weekly analytics, exercise trends, records board, sets per muscle; recovery trends and advice; one check-in per day across devices; the comeback assessment, protected areas and phases; every coach rule (including: no increases while recovery is poor or before the Build phase, and no "skipped" verdict from workouts ended early); the weekly report; achievements, records and challenges; badges saved once.
-- **Database (32 checks):** each user sees and changes only their own rows; anonymous access is refused; rows cannot be attached to another user's data; duplicate set slots are refused; the comeback assessment must be a small JSON object; one badge per user per key; account deletion removes everything.
-- **End to end (25 checks):** sign-up → onboarding with the fitness check (assessment saved, protected-shoulder exercises left out) → plan uploads → start a workout → log sets → reload → offline logging and offline reload → finish offline, first badges shown → back online, everything uploads exactly once → history → units → a second workout prefilled from last time sets a record → charts, table view and records board → recovery check-in and advice (one row per day) → journal entry linked to a workout → Smart Coach (explains itself, changes nothing on its own, no increases in the Return phase) → Gym Comeback screen → weekly report and week navigation → achievements (earned, locked, weekly challenge, no duplicates) → timeline → a second device downloads everything without duplicating badges → sign-out clears the device.
+- **Unit (75 tests):** sync upload order, retries, rejected rows, edits made during an upload, paging, last-write-wins, no duplicates; the Comeback plan (max 4 days, equipment, eased-in sets); records; units; dates; weekly analytics, exercise trends, records board, sets per muscle; recovery trends and advice; one check-in per day across devices; the comeback assessment, protected areas and phases; every coach rule (including: no increases while recovery is poor or before the Build phase, and no "skipped" verdict from workouts ended early); the weekly report; achievements, records and challenges; badges saved once; the account-deletion function (user taken from the verified token only, typed confirmation, POST only, origin allowlist, no internal errors leaked); security headers (no inline or eval script, no framing, deploy files in sync).
+- **Database (33 checks):** each user sees and changes only their own rows; anonymous access is refused; rows cannot be attached to another user's data; duplicate set slots are refused; the comeback assessment must be a small JSON object; one badge per user per key; deleting an account empties all 9 user tables.
+- **End to end (33 checks):** security headers served → sign-up → onboarding with the fitness check (assessment saved, protected-shoulder exercises left out) → plan uploads → start a workout → log sets → reload → offline logging and offline reload → finish offline, first badges shown → back online, everything uploads exactly once → history → units → a second workout prefilled from last time sets a record → charts, table view and records board → recovery check-in and advice (one row per day) → journal entry linked to a workout → Smart Coach (explains itself, changes nothing on its own, no increases in the Return phase) → Gym Comeback screen → weekly report and week navigation → achievements (earned, locked, weekly challenge, no duplicates) → timeline → a second device downloads everything without duplicating badges → every screen at 390 px (axe accessibility scan: no serious or critical issues), 320 px, tablet and landscape (no sideways scrolling) with every internal link resolving → data export → install card → a second device, which also opens never-visited screens offline → sign-out clears the device → a screen that fails to load shows a recovery message → account deletion when the server function is missing (nothing deleted) and when it is deployed (server and device emptied) → a new version waits for the user's tap, then updates. The whole run is under the production Content-Security-Policy; any violation fails it.
 
 **Not tested here:** a real Supabase project. Auth was exercised against a mock that mirrors Supabase's API. After step 3 above, sign up once by hand to confirm email delivery and redirect URLs.
 
