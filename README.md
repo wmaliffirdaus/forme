@@ -7,7 +7,7 @@
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Auth, dashboard, planner, live gym mode, exercise library, workout history | **Built and tested** (see "What is tested") |
-| 2 | Analytics and charts, personal-record board, journal, recovery check-ins | Not started (database tables exist) |
+| 2 | Analytics and charts, personal-record board, journal, recovery check-ins | **Built and tested** |
 | 3 | Smart Coach, full Comeback Mode coaching, weekly reports, achievements | Not started; the Comeback *plan* (8 weeks, eased-in sets) is built |
 | 4 | Offline hardening, performance, install prompt, security and full testing | Partly done: offline logging and sync, PWA install, RLS tests |
 
@@ -49,9 +49,9 @@ To deploy, run `npm run build` and serve `dist/` from any static host with a sin
 
 ## What is tested
 
-- **Unit (35 tests):** sync upload order, retries, rejected rows, edits made during an upload, paging, last-write-wins, no duplicates; the Comeback plan (max 4 days, equipment, eased-in sets); records; units; dates.
+- **Unit (46 tests):** sync upload order, retries, rejected rows, edits made during an upload, paging, last-write-wins, no duplicates; the Comeback plan (max 4 days, equipment, eased-in sets); records; units; dates; weekly analytics, exercise trends, records board, sets per muscle; recovery trends and advice; one check-in per day across devices.
 - **Database (26 checks):** each user sees and changes only their own rows; anonymous access is refused; rows cannot be attached to another user's data; duplicate set slots are refused; account deletion removes everything.
-- **End to end (15 checks):** sign-up → onboarding → plan uploads → start a workout → log sets → reload → offline logging and offline reload → finish offline → back online, everything uploads exactly once → history → units → a second device downloads the same data → sign-out clears the device.
+- **End to end (19 checks):** sign-up → onboarding → plan uploads → start a workout → log sets → reload → offline logging and offline reload → finish offline → back online, everything uploads exactly once → history → units → a second workout prefilled from last time sets a record → charts, table view and records board → recovery check-in and advice (one row per day) → journal entry linked to a workout → a second device downloads everything → sign-out clears the device.
 
 **Not tested here:** a real Supabase project. Auth was exercised against a mock that mirrors Supabase's API. After step 3 above, sign up once by hand to confirm email delivery and redirect URLs.
 

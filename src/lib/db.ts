@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type {
-  Profile, Program, ProgramExercise, ProgramWorkout, SessionSet, TableName, WorkoutSession
+  JournalEntry, Profile, Program, ProgramExercise, ProgramWorkout, RecoveryCheckin, SessionSet, TableName, WorkoutSession
 } from '../domain/types';
 
 /** One pending upload. Keyed by table + row id, so only the latest edit is kept. */
@@ -28,6 +28,8 @@ export class FormeDB extends Dexie {
   program_exercises!: EntityTable<ProgramExercise, 'id'>;
   workout_sessions!: EntityTable<WorkoutSession, 'id'>;
   session_sets!: EntityTable<SessionSet, 'id'>;
+  recovery_checkins!: EntityTable<RecoveryCheckin, 'id'>;
+  journal_entries!: EntityTable<JournalEntry, 'id'>;
   outbox!: EntityTable<OutboxEntry, 'key'>;
   meta!: EntityTable<MetaEntry, 'key'>;
 
@@ -42,6 +44,11 @@ export class FormeDB extends Dexie {
       session_sets: 'id, session_id, exercise_id',
       outbox: 'key, table, queued_at',
       meta: 'key'
+    });
+    // Phase 2: recovery check-ins and the training journal.
+    this.version(2).stores({
+      recovery_checkins: 'id, day',
+      journal_entries: 'id, entry_date'
     });
   }
 }

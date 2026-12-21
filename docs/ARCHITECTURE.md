@@ -42,8 +42,16 @@ Deletes are soft (`deleted_at`), so they sync like any other edit.
 - Starting weights: the plan's weight, else the last weight used, else empty. A Comeback plan uses at most 2 sets per exercise in weeks 1–2 and never raises volume automatically.
 - A personal record means beating the previous best (more weight, or the same weight for more reps). The first time an exercise is logged is not called a record.
 
+## Progress, recovery and journal (Phase 2)
+
+- **Analytics** (`src/domain/analytics.ts`) are pure functions over logged sets of completed sessions: weekly workouts / sets / volume (empty weeks count as zero), top-set trend per exercise, sets per muscle (last 4 weeks), and a records board dated by when each record was first reached. Estimated one-rep max is only computed for 1–12 reps. Bodyweight exercises trend by reps.
+- **Charts** use Recharts, one series in lime, hairline grid, bars ≤ 24 px with rounded ends, a hover tooltip and a "Show as table" view on every chart. The chart library loads only with the Progress and Recovery screens.
+- **Recovery check-ins:** one per day. The row id is derived from the user and the date (SHA-256 → UUID), so two devices checking in offline write the same row instead of breaking the one-per-day rule. Advice is conservative and rule-based: very sore or exhausted → recovery day; moderately sore, low energy or under 6 h sleep → go lighter; otherwise ready. It never suggests training through pain, and it says to get sharp or joint pain checked.
+- **Journal:** free text, energy 1–5, tags, and an optional link to a workout from the same day.
+- Consistency is shown as "weeks trained out of 8", never as a broken streak.
+
 ## Known limits
 
-- The main bundle is about 190 KB gzipped, mostly `supabase-js`. It could be split later.
+- The main bundle is about 190 KB gzipped, mostly `supabase-js`. The chart chunk (about 125 KB gzipped) loads only on Progress and Recovery. Both are precached for offline use.
 - `npm audit` reports 4 moderate advisories in `workbox-build` → `minimatch`. They affect the build tool only, not the shipped app. The suggested fix downgrades the PWA plugin, so it was not applied.
 - Self-service account deletion is not built (it needs a server-side function with the secret key).

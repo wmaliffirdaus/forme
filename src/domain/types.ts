@@ -97,13 +97,36 @@ export interface SessionSet extends SyncedRow {
   completed_at: string | null;
 }
 
+export interface RecoveryCheckin extends SyncedRow {
+  day: string;
+  kind: 'daily' | 'pre_workout' | 'post_workout';
+  session_id: string | null;
+  /** 1–5 scales; null when not answered. */
+  energy: number | null;
+  soreness: number | null;
+  mood: number | null;
+  sleep_minutes: number | null;
+  water_glasses: number | null;
+  note: string | null;
+}
+
+export interface JournalEntry extends SyncedRow {
+  entry_date: string;
+  body: string;
+  energy: number | null;
+  tags: string[];
+  session_id: string | null;
+}
+
 export type TableName =
   | 'profiles'
   | 'programs'
   | 'program_workouts'
   | 'program_exercises'
   | 'workout_sessions'
-  | 'session_sets';
+  | 'session_sets'
+  | 'recovery_checkins'
+  | 'journal_entries';
 
 export interface RowByTable {
   profiles: Profile;
@@ -112,6 +135,8 @@ export interface RowByTable {
   program_exercises: ProgramExercise;
   workout_sessions: WorkoutSession;
   session_sets: SessionSet;
+  recovery_checkins: RecoveryCheckin;
+  journal_entries: JournalEntry;
 }
 
 /** Parents before children, so foreign keys hold during upload. */
@@ -121,5 +146,7 @@ export const SYNC_ORDER: TableName[] = [
   'program_workouts',
   'program_exercises',
   'workout_sessions',
-  'session_sets'
+  'session_sets',
+  'recovery_checkins',
+  'journal_entries'
 ];

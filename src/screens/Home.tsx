@@ -3,7 +3,9 @@ import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { Button, Card, SectionLabel, Spinner } from '../components/ui';
 import { Icon } from '../components/Icon';
-import { useActivePlan, useAllSets, useInProgressSession, useProfile, useSessions } from '../lib/hooks';
+import { useActivePlan, useAllSets, useCheckins, useInProgressSession, useProfile, useSessions } from '../lib/hooks';
+import { recoveryAdvice } from '../domain/analytics';
+import { AdviceCard } from '../components/AdviceCard';
 import { addDays, DAY_LETTER, DAY_SHORT, formatLongDate, formatMinutes, greeting, localDate, startOfWeek, WEEK_ORDER } from '../lib/dates';
 import { countedSets, sessionsThisWeek } from '../domain/history';
 import { programWeek, setsForWeek } from '../domain/program';
@@ -18,6 +20,7 @@ export function Home() {
   const sessions = useSessions();
   const sets = useAllSets();
   const live = useInProgressSession();
+  const checkins = useCheckins();
   const start = useStartWorkout();
   const now = new Date();
   const today = now.getDay();
@@ -36,9 +39,11 @@ export function Home() {
     };
   }, [sessions, sets]);
 
-  if (!profile || !plan || !week || live === undefined) return <Spinner />;
+  if (!profile || !plan || !week || live === undefined || !checkins) return <Spinner />;
 
   const { program, workouts, exercisesByWorkout } = plan;
+  const todayCheckin = checkins.find((c) => c.kind === 'daily' && c.day === localDate(now)) ?? null;
+  const advice = recoveryAdvice(todayCheckin);
   const todays = workouts.find((w) => w.weekday === today) ?? null;
   const todaysExercises = todays ? exercisesByWorkout.get(todays.id) ?? [] : [];
   const doneToday = week.doneDays.has(localDate(now));
@@ -153,6 +158,24 @@ export function Home() {
               </Link>
             )}
           </Card>
+        )}
+      </div>
+
+      <SectionLabel right={<Link to="/recovery" className="text-sm font-semibold text-lime">{todayCheckin ? 'Edit' : ''}</Link>}>Recovery</SectionLabel>
+      <div className="px-6">
+        {advice ? (
+          <Link to="/recovery" className="block">
+            <AdviceCard advice={advice} />
+          </Link>
+        ) : (
+          <Link to="/recovery" className="flex items-center gap-3 rounded-[20px] border border-hair bg-surface p-4 hover:bg-raised">
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-raised text-lime"><Icon name="moon" size={20} /></span>
+            <span className="flex-1">
+              <span className="block font-semibold">How are you feeling today?</span>
+              <span className="block text-sm text-muted">A 20-second check-in: energy, soreness, sleep.</span>
+            </span>
+            <Icon name="next" size={18} className="text-muted" />
+          </Link>
         )}
       </div>
 

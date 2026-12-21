@@ -238,6 +238,7 @@ try {
   await check('history lists the workout', async () => {
     await page.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('link', { name: 'Progress' }).click();
+    await page.getByRole('tab', { name: 'History' }).click();
     await page.getByText('2 sets').waitFor();
     await shot('11-progress');
   });
@@ -246,10 +247,83 @@ try {
     await page.getByRole('link', { name: 'Profile' }).click();
     await page.getByText('Everything saved').waitFor();
     await page.getByRole('button', { name: 'Pounds (lb)' }).click();
-    await page.getByRole('link', { name: 'Progress' }).click();
+    await page.getByRole('button', { name: 'Pounds (lb)', pressed: true }).waitFor(); // saved
+    await page.goto(`${APP}/progress?tab=history`);
     await page.getByRole('link', { name: /sets/ }).first().click();
     await page.getByText('16.5 lb × 10').first().waitFor();
     await shot('12-session-lb');
+  });
+
+  await check('a second workout starts from last weight and flags a record', async () => {
+    await page.goto(`${APP}/workout`);
+    await page.getByRole('button', { name: /^Start / }).first().click();
+    await page.waitForURL(/\/live\//);
+    assert.equal(await page.getByLabel('Weight (lb)').inputValue(), '16.5', 'prefilled from last time');
+    await page.getByText(/Last time: 2 × 10 at 16.5 lb/).waitFor();
+    await page.getByRole('button', { name: 'Increase Weight' }).click();
+    assert.equal(await page.getByLabel('Weight (lb)').inputValue(), '20');
+    await page.getByRole('button', { name: 'Log set 1' }).click();
+    await page.getByText('Personal record.').waitFor();
+    await shot('13-pr');
+    await page.getByRole('button', { name: 'Finish' }).click();
+    await page.getByRole('button', { name: 'Save workout' }).click();
+    await page.getByText('Workout saved').waitFor();
+  });
+
+  await check('progress shows charts and records from real sets', async () => {
+    await page.goto(`${APP}/progress`);
+    await page.getByRole('region', { name: 'Weekly training' }).waitFor();
+    await page.getByText('Workouts, 8 wks').waitFor();
+    const exercise = page.getByRole('region', { name: 'Exercise progress' });
+    await exercise.getByRole('img').waitFor(); // two sessions → a trend line
+    await exercise.getByRole('button', { name: 'Show as table' }).click();
+    await exercise.getByRole('table').getByText('16.5 lb', { exact: true }).waitFor();
+    await exercise.getByRole('table').getByText('20 lb', { exact: true }).waitFor();
+    await page.getByRole('region', { name: 'Sets per muscle' }).getByText('Legs').waitFor();
+    await shot('14-overview');
+    await page.getByRole('tab', { name: 'Records' }).click();
+    const row = page.getByRole('link', { name: /Goblet squat/ });
+    await row.getByText('20 lb × 10').waitFor();
+    await row.getByText('New').waitFor();
+    await shot('15-records');
+  });
+
+  await check('recovery check-in gives safe advice and syncs once', async () => {
+    await page.goto(APP);
+    await page.getByRole('link', { name: /How are you feeling today/ }).click();
+    await page.getByRole('button', { name: /^Energy 3 of 5/ }).click();
+    await page.getByRole('button', { name: /^Muscle soreness 4 of 5/ }).click();
+    await page.getByRole('button', { name: 'Increase Sleep' }).click();
+    await page.getByRole('button', { name: 'Save check-in' }).click();
+    await page.getByText('Recovery day').waitFor();
+    await shot('16-recovery');
+    // Changing it updates the same row.
+    await page.getByRole('button', { name: /^Muscle soreness 2 of 5/ }).click();
+    await page.getByRole('button', { name: 'Update check-in' }).click();
+    await page.getByText('Ready to train').waitFor();
+    await waitFor(() => [...table('recovery_checkins').values()].some((c) => c.soreness === 2), 15000);
+    assert.equal(table('recovery_checkins').size, 1, 'one check-in per day');
+    await page.goto(APP);
+    await page.getByText('Ready to train').waitFor();
+  });
+
+  await check('journal entry links to the day\'s workout and syncs', async () => {
+    await page.goto(`${APP}/journal`);
+    await page.getByRole('link', { name: 'Write first entry' }).click();
+    await page.getByLabel('How did it go?').fill('Squats felt solid. Add weight next time.');
+    await page.getByRole('button', { name: 'Strong' }).click();
+    await page.getByRole('button', { name: 'Energy 4 of 5' }).click();
+    // Two workouts today, so none is linked until the user picks one.
+    await page.getByRole('button', { name: 'None', pressed: true }).waitFor();
+    await page.getByRole('button', { name: /^Full Body A · \d\d:\d\d$/ }).last().click();
+    await shot('17-journal-edit');
+    await page.getByRole('button', { name: 'Save entry' }).click();
+    await page.getByText('Squats felt solid.').waitFor();
+    await shot('18-journal');
+    await waitFor(() => table('journal_entries').size === 1, 15000);
+    const e = [...table('journal_entries').values()][0];
+    assert.deepEqual(e.tags, ['Strong']);
+    assert.ok(e.session_id && table('workout_sessions').has(e.session_id), 'linked to a workout from that day');
   });
 
   await check('a second device downloads the same data', async () => {
@@ -261,8 +335,12 @@ try {
     await p2.getByLabel('Password').fill('correct-horse-battery');
     await p2.getByRole('button', { name: 'Sign in' }).click();
     await p2.getByRole('heading', { name: /Sam/ }).waitFor();
+    await p2.getByText('Ready to train').waitFor(); // today's check-in came down
     await p2.getByRole('link', { name: 'Progress' }).click();
+    await p2.getByRole('tab', { name: 'History' }).click();
     await p2.getByText('2 sets').waitFor();
+    await p2.goto(`${APP}/journal`);
+    await p2.getByText('Squats felt solid.').waitFor();
     assert.equal(table('programs').size, 1, 'signing in elsewhere does not create a second plan');
     await other.close();
   });

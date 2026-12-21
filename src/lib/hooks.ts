@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
-import type { Profile, Program, ProgramExercise, ProgramWorkout, SessionSet, WorkoutSession } from '../domain/types';
+import type { JournalEntry, Profile, Program, ProgramExercise, ProgramWorkout, RecoveryCheckin, SessionSet, WorkoutSession } from '../domain/types';
 
 const alive = <T extends { deleted_at: string | null }>(r: T) => !r.deleted_at;
 
@@ -65,5 +65,16 @@ export function useInProgressSession(): WorkoutSession | null | undefined {
     const live = (await db.workout_sessions.where('status').equals('in_progress').toArray()).filter(alive);
     live.sort((a, b) => b.started_at.localeCompare(a.started_at));
     return live[0] ?? null;
+  });
+}
+
+export function useCheckins(): RecoveryCheckin[] | undefined {
+  return useLiveQuery(async () => (await db.recovery_checkins.toArray()).filter(alive));
+}
+
+export function useJournal(): JournalEntry[] | undefined {
+  return useLiveQuery(async () => {
+    const all = (await db.journal_entries.toArray()).filter(alive);
+    return all.sort((a, b) => b.entry_date.localeCompare(a.entry_date) || b.created_at.localeCompare(a.created_at));
   });
 }

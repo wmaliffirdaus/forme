@@ -20,6 +20,9 @@ const ExerciseDetail = lazy(() => import('./screens/ExerciseDetail'));
 const Progress = lazy(() => import('./screens/Progress'));
 const SessionDetail = lazy(() => import('./screens/SessionDetail'));
 const ProfileScreen = lazy(() => import('./screens/Profile'));
+const Recovery = lazy(() => import('./screens/Recovery'));
+const JournalList = lazy(() => import('./screens/Journal').then((m) => ({ default: m.JournalList })));
+const JournalEditor = lazy(() => import('./screens/Journal').then((m) => ({ default: m.JournalEditor })));
 
 function SetupNeeded() {
   return (
@@ -88,6 +91,9 @@ export default function App() {
               <Route path="/workout/:workoutId" element={<RequireReady key="editor"><WorkoutEditor /></RequireReady>} />
               <Route path="/exercises/:slug" element={<RequireReady key="exercise"><ExerciseDetail /></RequireReady>} />
               <Route path="/progress/session/:sessionId" element={<RequireReady key="session"><SessionDetail /></RequireReady>} />
+              <Route path="/recovery" element={<RequireReady key="recovery"><Recovery /></RequireReady>} />
+              <Route path="/journal" element={<RequireReady key="journal"><JournalList /></RequireReady>} />
+              <Route path="/journal/:entryId" element={<RequireReady key="journal-entry"><JournalEditor /></RequireReady>} />
               <Route element={<RequireReady key="tabs"><TabLayout /></RequireReady>}>
                 <Route index element={<Home />} />
                 <Route path="/workout" element={<Planner />} />
