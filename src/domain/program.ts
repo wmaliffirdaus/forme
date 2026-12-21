@@ -2,7 +2,7 @@ import { EXERCISES, EXERCISE_BY_SLUG, exerciseBySlug } from '../data/exercises';
 import { daysBetween, parseLocalDate } from '../lib/dates';
 import { newId, nowIso } from '../lib/ids';
 import type {
-  Category, Equipment, Exercise, Experience, Profile, Program, ProgramExercise, ProgramWorkout
+  Category, ComebackAssessment, Equipment, Exercise, Experience, Profile, Program, ProgramExercise, ProgramWorkout, ProtectArea
 } from './types';
 
 // ---------------------------------------------------------------------------
@@ -64,16 +64,76 @@ const BARBELL_UPGRADES: Record<string, string> = {
  * listed alternative they can do, otherwise any beginner-friendly exercise for
  * the same muscle. Bodyweight is always treated as available.
  */
-export function chooseExercise(slug: string, equipment: Equipment[]): Exercise {
+export function chooseExercise(slug: string, equipment: Equipment[], avoid: ReadonlySet<string> = new Set(), taken: ReadonlySet<string> = new Set()): Exercise {
   const have = new Set<Equipment>([...equipment, 'bodyweight']);
   const wanted = exerciseBySlug(slug);
-  if (have.has(wanted.equipment)) return wanted;
-  for (const alt of wanted.alternatives) {
-    const e = EXERCISE_BY_SLUG.get(alt);
-    if (e && have.has(e.equipment)) return e;
+  // Prefer an exercise not already in the workout; repeat one only if nothing else fits.
+  for (const skip of [taken, new Set<string>()]) {
+    const ok = (e: Exercise): boolean => have.has(e.equipment) && !avoid.has(e.slug) && !skip.has(e.slug);
+    if (ok(wanted)) return wanted;
+    for (const alt of wanted.alternatives) {
+      const e = EXERCISE_BY_SLUG.get(alt);
+      if (e && ok(e)) return e;
+    }
+    const sameMuscle = EXERCISES.filter((e) => e.muscle === wanted.muscle && ok(e));
+    const found = sameMuscle.find((e) => e.beginner) ?? sameMuscle[0];
+    if (found) return found;
   }
-  const sameMuscle = EXERCISES.filter((e) => e.muscle === wanted.muscle && have.has(e.equipment));
-  return sameMuscle.find((e) => e.beginner) ?? sameMuscle[0] ?? wanted;
+  return wanted;
+}
+
+// ---------------------------------------------------------------------------
+// Gym Comeback assessment
+// ---------------------------------------------------------------------------
+
+/** Exercises a comeback plan leaves out for each area the user wants to protect. */
+export const PROTECT_AVOID: Record<ProtectArea, string[]> = {
+  shoulders: ['overhead-press', 'seated-dumbbell-press', 'machine-shoulder-press', 'bench-dip', 'barbell-bench-press'],
+  knees: ['dumbbell-split-squat', 'back-squat', 'leg-extension'],
+  lower_back: ['romanian-deadlift', 'dumbbell-romanian-deadlift', 'back-squat', 'barbell-row']
+};
+
+export const PROTECT_LABEL: Record<ProtectArea, string> = { shoulders: 'Shoulders', knees: 'Knees', lower_back: 'Lower back' };
+
+export function avoidedSlugs(assessment: Pick<ComebackAssessment, 'protect'> | null | undefined): Set<string> {
+  return new Set((assessment?.protect ?? []).flatMap((a) => PROTECT_AVOID[a] ?? []));
+}
+
+/**
+ * Turns the answers into an assessment. The longer the break and the less
+ * active the user is now, the longer the eased-in start (2 sets per
+ * exercise): 1 to 3 weeks.
+ */
+export function assessComeback(answers: Omit<ComebackAssessment, 'ease_weeks'>): ComebackAssessment {
+  let ease = 2;
+  if (answers.away === 'over_year' || answers.away === 'never' || answers.activity === 'low') ease = 3;
+  else if (answers.away === 'under_3_months' && answers.activity === 'active') ease = 1;
+  return { ...answers, protect: [...new Set(answers.protect)], ease_weeks: ease };
+}
+
+export interface ComebackPhase {
+  index: 0 | 1 | 2;
+  name: string;
+  weeks: [number, number];
+  focus: string;
+  effort: string;
+}
+
+/** The three stages of the 8-week comeback. */
+export function comebackPhases(program: Pick<Program, 'total_weeks' | 'assessment'>): ComebackPhase[] {
+  const ease = Math.max(1, program.assessment?.ease_weeks ?? 2);
+  const rebuildEnd = Math.max(ease + 1, 4);
+  return [
+    { index: 0, name: 'Return', weeks: [1, ease], focus: 'Two sets per exercise. Relearn the movements and find comfortable weights.', effort: 'Finish every set feeling you could do 3–4 more reps.' },
+    { index: 1, name: 'Rebuild', weeks: [ease + 1, rebuildEnd], focus: 'The full plan, at the same weights. Let your body adapt to the extra volume.', effort: 'Stop each set with 2–3 reps left in the tank.' },
+    { index: 2, name: 'Build', weeks: [rebuildEnd + 1, program.total_weeks], focus: 'Small weight increases when you complete every rep two sessions running. The coach suggests them; you decide.', effort: 'Hard but clean: 1–2 reps left, never at the cost of form.' }
+  ];
+}
+
+export function currentPhase(program: Pick<Program, 'total_weeks' | 'assessment' | 'start_date'>, today: Date): ComebackPhase {
+  const week = programWeek(program, today);
+  const phases = comebackPhases(program);
+  return phases.find((p) => week >= p.weeks[0] && week <= p.weeks[1]) ?? phases[2]!;
 }
 
 /** Alternatives for an exercise that the user's equipment allows. */
@@ -111,11 +171,13 @@ export function programWeek(program: Pick<Program, 'start_date' | 'total_weeks'>
 }
 
 /**
- * Sets to perform this week. A comeback plan eases in: two working sets in
- * weeks 1–2, then the full prescription. It never adds sets beyond the plan.
+ * Sets to perform this week. A comeback plan eases in: two working sets for
+ * the first 1–3 weeks (2 by default, set by the assessment), then the full
+ * prescription. It never adds sets beyond the plan.
  */
-export function setsForWeek(planned: number, program: Pick<Program, 'kind'> | null, week: number): number {
-  if (program?.kind === 'comeback' && week <= 2) return Math.min(planned, 2);
+export function setsForWeek(planned: number, program: Pick<Program, 'kind' | 'assessment'> | null, week: number): number {
+  const ease = program?.assessment?.ease_weeks ?? 2;
+  if (program?.kind === 'comeback' && week <= ease) return Math.min(planned, 2);
   return planned;
 }
 
@@ -139,7 +201,8 @@ export function buildWorkoutFromTemplate(
   programId: string,
   profile: Pick<Profile, 'user_id' | 'equipment' | 'experience'>,
   weekday: number | null,
-  position: number
+  position: number,
+  avoid: ReadonlySet<string> = new Set()
 ): { workout: ProgramWorkout; exercises: ProgramExercise[] } {
   const t = TEMPLATES[templateKey];
   if (!t) throw new Error(`Unknown template ${templateKey}`);
@@ -147,8 +210,11 @@ export function buildWorkoutFromTemplate(
     ...base(profile.user_id), program_id: programId, name: t.name, category: t.category, weekday, position
   };
   const useBarbell = profile.experience === 'experienced' && profile.equipment.includes('barbells');
+  const taken = new Set<string>();
   const exercises = t.slugs.map((slug, i) => {
-    const chosen = chooseExercise(useBarbell ? BARBELL_UPGRADES[slug] ?? slug : slug, profile.equipment);
+    const upgraded = useBarbell && !avoid.has(BARBELL_UPGRADES[slug] ?? '') ? BARBELL_UPGRADES[slug] ?? slug : slug;
+    const chosen = chooseExercise(upgraded, profile.equipment, avoid, taken);
+    taken.add(chosen.slug);
     const rx = defaultPrescription(chosen.slug, profile.experience);
     return {
       ...base(profile.user_id), program_workout_id: workout.id, exercise_id: chosen.id,
@@ -163,7 +229,8 @@ export function buildWorkoutFromTemplate(
  * upper/lower splits, conservative volume. Weights start empty: the first
  * session records what feels manageable.
  */
-export function buildComebackProgram(profile: Profile, startDate: string): Built {
+export function buildComebackProgram(profile: Profile, startDate: string, assessment: ComebackAssessment | null = null): Built {
+  const avoid = avoidedSlugs(assessment);
   const days = [...new Set(profile.training_days)]
     .filter((d) => d >= 0 && d <= 6)
     .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
@@ -172,12 +239,12 @@ export function buildComebackProgram(profile: Profile, startDate: string): Built
   const split = COMEBACK_SPLITS[dayList.length] ?? COMEBACK_SPLITS[2]!;
   const program: Program = {
     ...base(profile.user_id), name: 'Gym Comeback', kind: 'comeback', goal: profile.goals[0] ?? null,
-    days_per_week: dayList.length, total_weeks: 8, start_date: startDate, is_active: true
+    days_per_week: dayList.length, total_weeks: 8, start_date: startDate, is_active: true, assessment
   };
   const workouts: ProgramWorkout[] = [];
   const exercises: ProgramExercise[] = [];
   split.forEach((key, i) => {
-    const built = buildWorkoutFromTemplate(key, program.id, profile, dayList[i] ?? null, i);
+    const built = buildWorkoutFromTemplate(key, program.id, profile, dayList[i] ?? null, i, avoid);
     workouts.push(built.workout);
     exercises.push(...built.exercises);
   });

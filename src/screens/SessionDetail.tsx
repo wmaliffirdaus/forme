@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useAuth } from '../auth/AuthProvider';
 import { Button, Card, Header, IconButton, Sheet, Spinner } from '../components/ui';
@@ -13,6 +13,8 @@ import { EXERCISE_BY_ID } from '../data/exercises';
 import { formatLongDate, formatMinutes } from '../lib/dates';
 import { formatWeight } from '../lib/units';
 import type { SessionSet } from '../domain/types';
+import { recordAchievements } from '../lib/smart';
+import type { AchievementStatus } from '../domain/achievements';
 
 export default function SessionDetail() {
   const { sessionId = '' } = useParams();
@@ -26,6 +28,15 @@ export default function SessionDetail() {
   const allSets = useAllSets();
   const [editing, setEditing] = useState<SessionSet | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [unlocked, setUnlocked] = useState<AchievementStatus[]>([]);
+  const justDone = !!params.get('done');
+  // After a workout, save anything newly earned and show it once.
+  useEffect(() => {
+    if (!justDone || !userId) return;
+    let live = true;
+    recordAchievements(userId).then((fresh) => { if (live) setUnlocked(fresh); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [justDone, userId]);
 
   const groups = useMemo(() => {
     if (!sets || !allSessions || !allSets || !session) return null;
@@ -63,6 +74,19 @@ export default function SessionDetail() {
               <p className="text-sm text-muted">Showing up is the hardest part. Well done.</p>
             </div>
           </div>
+        )}
+        {unlocked.length > 0 && (
+          <Link to="/achievements" className="mb-5 block rounded-[20px] border border-hair bg-surface p-4 hover:bg-raised" aria-label="New achievements">
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-lime">{unlocked.length === 1 ? 'New badge' : `${unlocked.length} new badges`}</p>
+            <ul className="mt-2 flex flex-col gap-2">
+              {unlocked.map((a) => (
+                <li key={a.key} className="flex items-center gap-3">
+                  <Icon name="medal" size={18} className="text-lime" />
+                  <span className="font-semibold">{a.title}</span>
+                </li>
+              ))}
+            </ul>
+          </Link>
         )}
         <p className="text-sm text-muted">{formatLongDate(new Date(session.started_at))}</p>
         <h1 className="mt-1 text-[28px] font-semibold leading-tight">{session.name}</h1>

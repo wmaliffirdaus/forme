@@ -8,8 +8,13 @@ import type { JournalEntry, RecoveryCheckin } from '../domain/types';
  * devices that both record today offline write the same row (and the
  * server's one-per-day rule is never broken by a second id).
  */
-export async function dailyCheckinId(userId: string, day: string): Promise<string> {
-  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`forme:daily-checkin:${userId}:${day}`))).slice(0, 16);
+export function dailyCheckinId(userId: string, day: string): Promise<string> {
+  return derivedId(`forme:daily-checkin:${userId}:${day}`);
+}
+
+/** A stable UUID from a name (SHA-256, version-5 style), the same on every device. */
+export async function derivedId(name: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(name))).slice(0, 16);
   bytes[6] = (bytes[6]! & 0x0f) | 0x50; // version 5 style (name-based)
   bytes[8] = (bytes[8]! & 0x3f) | 0x80; // RFC 4122 variant
   const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');

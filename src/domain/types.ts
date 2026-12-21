@@ -46,6 +46,16 @@ export interface Profile extends SyncedRow {
   onboarded: boolean;
 }
 
+/** Answers from the Gym Comeback assessment. */
+export interface ComebackAssessment {
+  away: 'never' | 'under_3_months' | '3_to_12_months' | 'over_year';
+  activity: 'low' | 'some' | 'active';
+  protect: ProtectArea[];
+  /** Weeks at reduced volume before the full plan; set from the answers. */
+  ease_weeks: number;
+}
+export type ProtectArea = 'shoulders' | 'knees' | 'lower_back';
+
 export interface Program extends SyncedRow {
   name: string;
   kind: 'comeback' | 'custom';
@@ -54,6 +64,8 @@ export interface Program extends SyncedRow {
   total_weeks: number;
   start_date: string;
   is_active: boolean;
+  /** Only on comeback programmes; absent on rows from older versions. */
+  assessment?: ComebackAssessment | null;
 }
 
 export interface ProgramWorkout extends SyncedRow {
@@ -118,6 +130,12 @@ export interface JournalEntry extends SyncedRow {
   session_id: string | null;
 }
 
+export interface UserAchievement extends SyncedRow {
+  key: string;
+  earned_at: string;
+  meta: Record<string, unknown>;
+}
+
 export type TableName =
   | 'profiles'
   | 'programs'
@@ -126,7 +144,8 @@ export type TableName =
   | 'workout_sessions'
   | 'session_sets'
   | 'recovery_checkins'
-  | 'journal_entries';
+  | 'journal_entries'
+  | 'user_achievements';
 
 export interface RowByTable {
   profiles: Profile;
@@ -137,6 +156,7 @@ export interface RowByTable {
   session_sets: SessionSet;
   recovery_checkins: RecoveryCheckin;
   journal_entries: JournalEntry;
+  user_achievements: UserAchievement;
 }
 
 /** Parents before children, so foreign keys hold during upload. */
@@ -148,5 +168,6 @@ export const SYNC_ORDER: TableName[] = [
   'workout_sessions',
   'session_sets',
   'recovery_checkins',
-  'journal_entries'
+  'journal_entries',
+  'user_achievements'
 ];

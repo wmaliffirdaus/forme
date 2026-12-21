@@ -21,6 +21,11 @@ const Progress = lazy(() => import('./screens/Progress'));
 const SessionDetail = lazy(() => import('./screens/SessionDetail'));
 const ProfileScreen = lazy(() => import('./screens/Profile'));
 const Recovery = lazy(() => import('./screens/Recovery'));
+const Coach = lazy(() => import('./screens/Coach'));
+const Comeback = lazy(() => import('./screens/Comeback'));
+const Report = lazy(() => import('./screens/Report'));
+const Achievements = lazy(() => import('./screens/Achievements'));
+const Timeline = lazy(() => import('./screens/Timeline'));
 const JournalList = lazy(() => import('./screens/Journal').then((m) => ({ default: m.JournalList })));
 const JournalEditor = lazy(() => import('./screens/Journal').then((m) => ({ default: m.JournalEditor })));
 
@@ -94,6 +99,11 @@ export default function App() {
               <Route path="/recovery" element={<RequireReady key="recovery"><Recovery /></RequireReady>} />
               <Route path="/journal" element={<RequireReady key="journal"><JournalList /></RequireReady>} />
               <Route path="/journal/:entryId" element={<RequireReady key="journal-entry"><JournalEditor /></RequireReady>} />
+              <Route path="/coach" element={<RequireReady key="coach"><Coach /></RequireReady>} />
+              <Route path="/comeback" element={<RequireReady key="comeback"><Comeback /></RequireReady>} />
+              <Route path="/report" element={<RequireReady key="report"><Report /></RequireReady>} />
+              <Route path="/achievements" element={<RequireReady key="achievements"><Achievements /></RequireReady>} />
+              <Route path="/timeline" element={<RequireReady key="timeline"><Timeline /></RequireReady>} />
               <Route element={<RequireReady key="tabs"><TabLayout /></RequireReady>}>
                 <Route index element={<Home />} />
                 <Route path="/workout" element={<Planner />} />

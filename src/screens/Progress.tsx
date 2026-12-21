@@ -52,6 +52,10 @@ export default function Progress() {
       <div className="mb-5 grid grid-cols-2 gap-3 px-6">
         <RowLink to="/journal" icon="book" label="Journal" />
         <RowLink to="/recovery" icon="moon" label="Recovery" />
+        <RowLink to="/report" icon="report" label="Weekly report" />
+        <RowLink to="/achievements" icon="medal" label="Achievements" />
+        <RowLink to="/timeline" icon="route" label="Timeline" />
+        <RowLink to="/coach" icon="spark" label="Smart Coach" />
       </div>
 
       {completed.length === 0 ? (
@@ -76,7 +80,7 @@ function RowLink({ to, icon, label }: { to: string; icon: IconName; label: strin
   return (
     <Link to={to} className="flex h-14 items-center gap-3 rounded-[14px] border border-hair bg-surface px-4 font-medium hover:bg-raised">
       <Icon name={icon} size={20} className="text-lime" />
-      <span className="flex-1">{label}</span>
+      <span className="flex-1 truncate">{label}</span>
       <Icon name="next" size={18} className="text-muted" />
     </Link>
   );

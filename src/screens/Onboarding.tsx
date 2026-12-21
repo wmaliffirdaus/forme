@@ -7,7 +7,8 @@ import { useProfile } from '../lib/hooks';
 import { completeOnboarding } from '../lib/plan';
 import { DAY_SHORT, WEEK_ORDER, localDate } from '../lib/dates';
 import { nowIso } from '../lib/ids';
-import { COMEBACK_MAX_DAYS } from '../domain/program';
+import { assessComeback, COMEBACK_MAX_DAYS } from '../domain/program';
+import { AssessmentForm, DEFAULT_ANSWERS, type AssessmentAnswers } from '../components/AssessmentForm';
 import type { Equipment, Experience, Profile } from '../domain/types';
 
 const EXPERIENCE: { value: Experience; title: string; body: string }[] = [
@@ -26,7 +27,7 @@ const EQUIPMENT_LABEL: Record<Equipment, string> = {
   bodyweight: 'Bodyweight'
 };
 
-const STEPS = 4;
+const STEPS = 5;
 
 export default function Onboarding() {
   const { userId, session } = useAuth();
@@ -38,6 +39,8 @@ export default function Onboarding() {
   const [days, setDays] = useState<number[]>([1, 4, 6]);
   const [equipment, setEquipment] = useState<Equipment[]>(['dumbbells', 'machines', 'cables', 'bodyweight']);
   const [goal, setGoal] = useState(GOALS[0]!);
+  const [answers, setAnswers] = useState<AssessmentAnswers>(DEFAULT_ANSWERS);
+  const [answersTouched, setAnswersTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,7 +55,11 @@ export default function Onboarding() {
   const toggleDay = (d: number) => setDays((xs) => (xs.includes(d) ? xs.filter((x) => x !== d) : [...xs, d]));
   const toggleEq = (e: Equipment) => setEquipment((xs) => (xs.includes(e) ? xs.filter((x) => x !== e) : [...xs, e]));
 
-  const canNext = [name.trim().length > 0, days.length > 0, true, true][step];
+  const canNext = [name.trim().length > 0, days.length > 0, true, true, true][step];
+  // A sensible starting answer from the experience step, until the user picks their own.
+  const shownAnswers: AssessmentAnswers = answersTouched
+    ? answers
+    : { ...answers, away: experience === 'new' ? 'never' : experience === 'experienced' ? 'under_3_months' : answers.away };
 
   async function finish() {
     if (!userId) return;
@@ -66,7 +73,7 @@ export default function Onboarding() {
         equipment: [...new Set<Equipment>([...equipment, 'bodyweight'])], training_days: [...days].sort((a, b) => a - b),
         units: existing?.units ?? 'kg', theme: 'dark', reminders: false, onboarded: true
       };
-      await completeOnboarding(profile, localDate());
+      await completeOnboarding(profile, localDate(), assessComeback(shownAnswers));
       navigate('/workout?welcome=1', { replace: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
@@ -167,8 +174,20 @@ export default function Onboarding() {
 
         {step === 3 && (
           <>
+            <h1 className="text-[28px] font-semibold leading-tight">Your starting point</h1>
+            <p className="mt-2 text-muted">Three quick questions so the first weeks feel manageable, not punishing.</p>
+            <div className="mt-6">
+              <AssessmentForm value={shownAnswers} onChange={(v) => { setAnswers(v); setAnswersTouched(true); }} />
+            </div>
+          </>
+        )}
+
+        {step === 4 && (
+          <>
             <h1 className="text-[28px] font-semibold leading-tight">What's your main goal?</h1>
-            <p className="mt-2 text-muted">Your plan starts gently either way: the first two weeks use fewer sets.</p>
+            <p className="mt-2 text-muted">
+              Your plan starts gently either way: the first {assessComeback(shownAnswers).ease_weeks === 1 ? 'week uses' : `${assessComeback(shownAnswers).ease_weeks} weeks use`} fewer sets.
+            </p>
             <div className="mt-8 flex flex-col gap-3" role="radiogroup" aria-label="Goal">
               {GOALS.map((g) => (
                 <button

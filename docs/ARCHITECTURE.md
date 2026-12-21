@@ -50,8 +50,16 @@ Deletes are soft (`deleted_at`), so they sync like any other edit.
 - **Journal:** free text, energy 1–5, tags, and an optional link to a workout from the same day.
 - Consistency is shown as "weeks trained out of 8", never as a broken streak.
 
+## Coach, comeback, reports and achievements (Phase 3)
+
+- All rules are pure functions in `src/domain/` (`coach.ts`, `report.ts`, `achievements.ts`, comeback parts of `program.ts`) with unit tests. Screens only render their output.
+- **Assessment:** stored on the programme as `programs.assessment` (nullable JSON, ≤ 2 KB, checked in the database). Saving it later from `/comeback` swaps any plan exercise that loads a protected area and resets that exercise's weight; it never adds sets or weight.
+- **Coach safety rules:** increases need two complete sessions at the same weight, good recovery (no soreness ≥ 4 or energy ≤ 2 in the last 3 days) and, in a comeback, the Build phase. A session where less than half the planned exercises were logged is not used as evidence that an exercise was skipped. Suggestions are applied only by a tap; dismissed ones are remembered on the device (`meta` table, last 200).
+- **Achievements:** stored in `user_achievements` with a row id derived from user and key (SHA-256 → UUID), so two offline devices earning the same badge write the same row; the database also enforces one row per `(user_id, key)`. Badges are only added, never removed, even if the workout behind them is later deleted.
+
 ## Known limits
 
-- The main bundle is about 190 KB gzipped, mostly `supabase-js`. The chart chunk (about 125 KB gzipped) loads only on Progress and Recovery. Both are precached for offline use.
+- The main bundle is about 140 KB gzipped, mostly `supabase-js`. The chart chunk (about 125 KB gzipped) loads only on Progress and Recovery. Both are precached for offline use.
 - `npm audit` reports 4 moderate advisories in `workbox-build` → `minimatch`. They affect the build tool only, not the shipped app. The suggested fix downgrades the PWA plugin, so it was not applied.
 - Self-service account deletion is not built (it needs a server-side function with the secret key).
+- The Smart Coach is deliberately rule-based. An LLM-based coach would need a server-side function, a paid API key and care with health data; it is not built.

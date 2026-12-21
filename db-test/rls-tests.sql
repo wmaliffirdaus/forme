@@ -74,6 +74,21 @@ insert into public.session_sets (id, session_id, exercise_id, exercise_position,
   values ('aaaaaaaa-0000-0000-0000-000000000006', 'aaaaaaaa-0000-0000-0000-000000000004', '7566f035-c6c9-42df-859e-cd9350f6042a', 0, 1, 42.5, 6);
 select tst.expect_count('select 1 from public.session_sets where deleted_at is null', 1, 'a soft-deleted slot can be logged again');
 
+-- Phase 3: comeback assessment and achievements
+update public.programs set assessment = '{"away":"over_year","activity":"low","protect":["knees"],"ease_weeks":3}'
+  where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+select tst.expect_count($q$select 1 from public.programs where assessment->>'ease_weeks' = '3'$q$, 1, 'A stores a comeback assessment');
+select tst.expect_fail($q$update public.programs set assessment = '[1,2]' where id = 'aaaaaaaa-0000-0000-0000-000000000001'$q$,
+  'an assessment that is not an object');
+select tst.expect_fail($q$update public.programs set assessment = jsonb_build_object('x', repeat('a', 5000)) where id = 'aaaaaaaa-0000-0000-0000-000000000001'$q$,
+  'an oversized assessment');
+insert into public.user_achievements (id, key, earned_at) values ('aaaaaaaa-0000-0000-0000-000000000010', 'first_workout', now());
+insert into public.user_achievements (id, key, earned_at) values ('aaaaaaaa-0000-0000-0000-000000000010', 'first_workout', now())
+  on conflict (id) do update set earned_at = excluded.earned_at;
+select tst.expect_count('select 1 from public.user_achievements', 1, 'a re-uploaded achievement updates in place');
+select tst.expect_fail($q$insert into public.user_achievements (id, key, earned_at) values (gen_random_uuid(), 'first_workout', now())$q$,
+  'the same achievement twice under another id');
+
 -- Upsert of the same id (a retried sync) changes the row instead of duplicating it.
 insert into public.session_sets (id, session_id, exercise_id, exercise_position, set_number, weight_kg, reps)
   values ('aaaaaaaa-0000-0000-0000-000000000006', 'aaaaaaaa-0000-0000-0000-000000000004', '7566f035-c6c9-42df-859e-cd9350f6042a', 0, 1, 45, 6)
@@ -113,6 +128,7 @@ insert into public.programs (id, name, days_per_week, start_date)
   values ('bbbbbbbb-0000-0000-0000-000000000001', 'B plan', 2, '2026-12-14');
 select tst.expect_fail($q$update public.programs set user_id = '11111111-1111-1111-1111-111111111111'$q$,
   'B handing a row over to A');
+select tst.expect_count('select 1 from public.user_achievements', 0, 'B cannot see A''s achievements');
 
 -- ---------------------------------------------------------------- anon
 reset role;

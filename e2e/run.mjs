@@ -138,12 +138,35 @@ try {
     await page.getByRole('heading', { name: 'Which days can you train?' }).waitFor();
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('heading', { name: 'Your starting point' }).waitFor();
+    await page.getByRole('radio', { name: 'More than a year' }).click();
+    await page.getByRole('button', { name: 'Shoulders' }).click();
+    await shot('03b-assessment');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByText(/first 3 weeks use fewer sets/).waitFor();
     await page.getByRole('button', { name: 'Build my plan' }).click();
     await page.getByText('Your plan is ready.').waitFor();
     await page.getByText(/Gym Comeback · Week 1 of 8/).waitFor();
     const workouts = await page.getByRole('button', { name: /^Start / }).count();
     assert.equal(workouts, 3, 'three default training days → three workouts');
     await shot('04-planner');
+  });
+
+  await check('the comeback plan keeps the assessment and avoids protected areas', async () => {
+    await waitFor(() => table('programs').size === 1, 15000);
+    const prog = [...table('programs').values()][0];
+    assert.deepEqual(prog.assessment, { away: 'over_year', activity: 'some', protect: ['shoulders'], ease_weeks: 3 });
+    await waitFor(() => table('program_exercises').size > 0, 15000);
+    const slugs = await page.evaluate(async () => {
+      const req = indexedDB.open('forme');
+      const dbh = await new Promise((r) => (req.onsuccess = () => r(req.result)));
+      const all = (n) => new Promise((r) => (dbh.transaction(n, 'readonly').objectStore(n).getAll().onsuccess = (e) => r(e.target.result)));
+      return (await all('program_exercises')).map((e) => e.exercise_id);
+    });
+    assert.ok(slugs.length >= 9, 'plan has exercises');
+    for (const banned of ['overhead-press', 'seated-dumbbell-press', 'machine-shoulder-press', 'bench-dip', 'barbell-bench-press']) {
+      assert.ok(!slugs.some((id) => id.endsWith(banned)), `no ${banned} when shoulders are protected`);
+    }
   });
 
   await check('plan uploads to the server in parent → child order', async () => {
@@ -215,6 +238,8 @@ try {
     await shot('09-finish');
     await page.getByRole('button', { name: 'Save workout' }).click();
     await page.getByText('Workout saved').waitFor();
+    await page.getByRole('link', { name: 'New achievements' }).getByText('First step').waitFor();
+    await page.getByText('The comeback begins').waitFor();
     await shot('10-summary');
     assert.ok(![...table('workout_sessions').values()].some((s) => s.status === 'completed'), 'nothing reached the server while offline');
   });
@@ -233,6 +258,9 @@ try {
     assert.equal(upserts, before, 'nothing left to upload');
     const s = [...table('workout_sessions').values()][0];
     assert.equal(s.notes, 'Felt good, easy start.');
+    await waitFor(() => table('user_achievements').size >= 2, 15000);
+    const keys = [...table('user_achievements').values()].map((a) => a.key).sort();
+    assert.deepEqual(keys, ['comeback_started', 'workouts_1'], 'first-workout badges saved once');
   });
 
   await check('history lists the workout', async () => {
@@ -326,6 +354,72 @@ try {
     assert.ok(e.session_id && table('workout_sessions').has(e.session_id), 'linked to a workout from that day');
   });
 
+  await check('Smart Coach explains itself and never applies changes on its own', async () => {
+    await page.goto(APP);
+    await page.getByText('Smart Coach', { exact: true }).waitFor();
+    const before = JSON.stringify([...table('program_exercises').values()].map((e) => [e.id, e.target_weight_kg, e.target_reps]));
+    await page.goto(`${APP}/coach`);
+    await page.getByRole('heading', { name: 'Smart Coach' }).waitFor();
+    await page.getByText(/rule-based/i).first().waitFor();
+    await page.getByText(/not medical advice/i).waitFor();
+    // Week 1 of a comeback (Return phase): the coach must never suggest a heavier weight or more reps.
+    assert.equal(await page.getByRole('article').filter({ hasText: /: try |: aim for / }).count(), 0, 'no increases in the Return phase');
+    await shot('19-coach');
+    await page.waitForTimeout(500);
+    const after = JSON.stringify([...table('program_exercises').values()].map((e) => [e.id, e.target_weight_kg, e.target_reps]));
+    assert.equal(after, before, 'opening the coach changes nothing');
+  });
+
+  await check('Gym Comeback screen shows phases and the starting point', async () => {
+    await page.goto(APP);
+    await page.getByRole('link', { name: /Gym Comeback · Week 1 of 8/ }).click();
+    await page.waitForURL(/\/comeback$/);
+    await page.getByRole('heading', { name: 'Return phase' }).waitFor();
+    await page.getByText('Week 1–3', { exact: true }).waitFor();
+    await page.getByText(/Away over a year, somewhat active day to day\. Taking care of: shoulders\./).waitFor();
+    await page.getByText(/first 3 weeks/).waitFor();
+    await shot('20-comeback');
+  });
+
+  await check('weekly report counts real workouts', async () => {
+    await page.goto(`${APP}/report`);
+    await page.getByRole('heading', { name: 'Weekly report' }).waitFor();
+    await page.getByText('This week so far').waitFor();
+    await page.getByText('2/3', { exact: true }).waitFor();
+    await page.getByText(/Goblet squat · 3 sets/).waitFor();
+    await shot('21-report');
+    await page.getByRole('button', { name: 'Previous week' }).click();
+    await page.getByText('No workouts logged this week.').waitFor();
+    await page.getByRole('button', { name: 'Next week' }).click();
+    await page.getByText('This week so far').waitFor();
+    await page.getByRole('button', { name: 'Next week', disabled: true }).waitFor(); // no future weeks
+  });
+
+  await check('achievements show earned and locked badges, saved once', async () => {
+    await page.goto(`${APP}/achievements`);
+    await page.getByRole('heading', { name: 'Achievements' }).waitFor();
+    await page.getByLabel('First step: earned').waitFor();
+    await page.getByLabel('New best: earned').waitFor();
+    await page.getByLabel('Dear diary: earned').waitFor();
+    await page.getByLabel('Finding the rhythm: 2 of 5').waitFor();
+    await page.getByRole('progressbar', { name: 'Challenge progress' }).waitFor();
+    await shot('22-achievements');
+    await waitFor(() => [...table('user_achievements').values()].some((a) => a.key === 'journal_1'), 15000);
+    const keys = [...table('user_achievements').values()].map((a) => a.key);
+    assert.equal(new Set(keys).size, keys.length, 'no duplicate badges');
+  });
+
+  await check('timeline lists the journey newest first', async () => {
+    await page.goto(`${APP}/timeline`);
+    await page.getByRole('heading', { name: 'Your journey' }).waitFor();
+    await page.getByText('Started the Gym Comeback').waitFor();
+    await page.getByRole('link', { name: /First workout/ }).waitFor();
+    await page.getByText('Personal record: Goblet squat').waitFor();
+    const titles = await page.locator('ol li p.font-semibold').allTextContents();
+    assert.equal(titles.at(-1), 'Started the Gym Comeback', 'oldest event last');
+    await shot('23-timeline');
+  });
+
   await check('a second device downloads the same data', async () => {
     const other = await browser.newContext({ viewport: { width: 390, height: 844 } });
     await other.route(`${MOCK}/**`, mock);
@@ -341,6 +435,11 @@ try {
     await p2.getByText('2 sets').waitFor();
     await p2.goto(`${APP}/journal`);
     await p2.getByText('Squats felt solid.').waitFor();
+    const badgeCount = table('user_achievements').size;
+    await p2.goto(`${APP}/achievements`);
+    await p2.getByLabel('First step: earned').waitFor();
+    await p2.waitForTimeout(1500);
+    assert.equal(table('user_achievements').size, badgeCount, 'a second device does not duplicate badges');
     assert.equal(table('programs').size, 1, 'signing in elsewhere does not create a second plan');
     await other.close();
   });

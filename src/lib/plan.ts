@@ -3,16 +3,16 @@ import { newId, nowIso } from './ids';
 import { saveBatch, saveRows, softDelete } from './repo';
 import { buildComebackProgram, buildWorkoutFromTemplate, defaultPrescription } from '../domain/program';
 import { EXERCISE_BY_ID } from '../data/exercises';
-import type { Profile, Program, ProgramExercise, ProgramWorkout } from '../domain/types';
+import type { ComebackAssessment, Profile, Program, ProgramExercise, ProgramWorkout } from '../domain/types';
 
 /** Saves the profile and, the first time, the Gym Comeback programme. */
-export async function completeOnboarding(profile: Profile, startDate: string): Promise<void> {
+export async function completeOnboarding(profile: Profile, startDate: string, assessment: ComebackAssessment | null = null): Promise<void> {
   const existing = (await db.programs.toArray()).filter((p) => !p.deleted_at && p.is_active);
   if (existing.length) {
     await saveRows('profiles', [{ ...profile, onboarded: true }]);
     return;
   }
-  const built = buildComebackProgram(profile, startDate);
+  const built = buildComebackProgram(profile, startDate, assessment);
   await saveBatch({
     profiles: [{ ...profile, onboarded: true }],
     programs: [built.program],
