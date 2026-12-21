@@ -18,6 +18,20 @@ import { formatWeight, fromDisplay, stepWeight, toDisplay } from '../lib/units';
 import type { SessionSet, Units } from '../domain/types';
 
 const WorkoutInfo = lazy(() => import('../demo/WorkoutInfo'));
+const LiveDemo = lazy(() => import('../demo/LiveDemo'));
+
+const DEMO_KEY = 'forme-live-demo';
+/** Whether the card shows the looping demonstration; remembered on this device. */
+function useShowDemo(): [boolean, (v: boolean) => void] {
+  const [show, setShow] = useState(() => {
+    try { return localStorage.getItem(DEMO_KEY) !== 'off'; } catch { return true; }
+  });
+  const set = (v: boolean) => {
+    setShow(v);
+    try { if (v) localStorage.removeItem(DEMO_KEY); else localStorage.setItem(DEMO_KEY, 'off'); } catch { /* private mode */ }
+  };
+  return [show, set];
+}
 
 const MAX_SETS = 20;
 
@@ -65,6 +79,7 @@ export default function LiveGym() {
   const [restEndsAt, setRestEndsAt] = useRestTimer(sessionId);
   const [prFlash, setPrFlash] = useState<string | null>(null);
   const [editingSet, setEditingSet] = useState<SessionSet | null>(null);
+  const [showDemo, setShowDemo] = useShowDemo();
   const [sheet, setSheet] = useState<null | 'swap' | 'add' | 'info' | 'finish' | 'discard'>(null);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -259,6 +274,20 @@ export default function LiveGym() {
                 'First time: choose a weight you can lift with good form for every rep.'
               )}
             </p>
+
+            {showDemo ? (
+              <div className="mt-4">
+                <Suspense fallback={<div className="aspect-[8/5] w-full rounded-[14px] bg-bg" />}>
+                  <LiveDemo slug={exercise.slug}
+                    aside={<button type="button" onClick={() => setShowDemo(false)} className="min-h-10 shrink-0 px-1 text-sm text-muted">Hide</button>} />
+                </Suspense>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setShowDemo(true)}
+                className="mt-3 flex min-h-10 items-center gap-2 rounded-full border border-line px-3.5 text-sm text-ink">
+                <Icon name="play" size={16} /> Show demo
+              </button>
+            )}
 
             <div className="mt-5 grid grid-cols-1 gap-4">
               <Stepper

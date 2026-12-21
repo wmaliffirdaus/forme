@@ -1,6 +1,6 @@
 // The demonstration player: a looping animation of one rep, with play /
 // pause, replay, start and finish positions, a scrubber and speed.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
 import { Figure } from './Figure';
 import type { Vec } from './rig';
@@ -51,7 +51,11 @@ export function frameFor(view: View): [number, number, number, number] {
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function ExerciseDemo({ demo, compact = false }: { demo: Demo; compact?: boolean }) {
+/**
+ * `mini` is the strip on the live workout card: the figure, the phase and a
+ * pause button only, in a wider frame so the card keeps its Log button in reach.
+ */
+export function ExerciseDemo({ demo, compact = false, mini = false, aside }: { demo: Demo; compact?: boolean; mini?: boolean; aside?: ReactNode }) {
   const use = musclesFor(demo.slug);
   const [viewIdx, setViewIdx] = useState(0);
   const view = demo.views[Math.min(viewIdx, demo.views.length - 1)]!;
@@ -116,7 +120,8 @@ export function ExerciseDemo({ demo, compact = false }: { demo: Demo; compact?: 
   const pathD = "M" + path.map((p) => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join(' L');
 
   const [x, y, w, h] = frameFor(view);
-  const W = Math.max(w, h * 1.25), H = W / 1.25;
+  const ratio = mini ? 1.6 : 1.25;
+  const W = Math.max(w, h * ratio), H = W / ratio;
   const vb = `${x - (W - w) / 2} ${y - (H - h) / 2} ${W} ${H}`;
 
   const phaseText = scrub != null
@@ -135,16 +140,53 @@ export function ExerciseDemo({ demo, compact = false }: { demo: Demo; compact?: 
 
   const muscles = [...use.primary.map((z) => ({ z, p: true })), ...use.secondary.map((z) => ({ z, p: false }))];
 
-  return (
-    <div className="overflow-hidden rounded-card border border-hair bg-surface">
-      <div className="relative">
-        <svg viewBox={vb} className="block aspect-[5/4] w-full" role="img"
-          aria-label={`Animated demonstration, ${view.label.toLowerCase()} view. ${phaseText}.`}>
+  const art = (
+    <>
           <path d={pathD} fill="none" stroke="#c5e86c" strokeOpacity={0.28} strokeWidth={1} strokeDasharray="2 2.5" strokeLinecap="round" />
           <circle cx={path[0]![0]} cy={path[0]![1]} r={1.8} fill="none" stroke="#c5e86c" strokeOpacity={0.5} strokeWidth={0.8} />
           <circle cx={path[24]![0]} cy={path[24]![1]} r={1.8} fill="#c5e86c" fillOpacity={0.5} />
           <Figure j={j} view={view.label} props={view.props} primary={use.primary} secondary={use.secondary} box={[x - (W - w) / 2, y, W, h]} />
           {arrow ? <path d={arrow} fill="none" stroke="#c5e86c" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" /> : null}
+    </>
+  );
+  const views = demo.views.length > 1 ? (
+    <div className="absolute right-2 top-2 flex rounded-full bg-bg/80 p-0.5 text-xs" role="group" aria-label="Camera angle">
+      {demo.views.map((v, i) => (
+        <button key={v.label} type="button" onClick={() => setViewIdx(i)} aria-pressed={i === viewIdx}
+          className={`min-h-8 rounded-full px-3 font-medium ${i === viewIdx ? 'bg-raised text-ink' : 'text-muted'}`}>{v.label}</button>
+      ))}
+    </div>
+  ) : null;
+
+  if (mini) {
+    return (
+      <div>
+        <div className="relative overflow-hidden rounded-[14px] bg-bg">
+          <svg viewBox={vb} className="block aspect-[8/5] w-full" role="img"
+            aria-label={`Animated demonstration, ${view.label.toLowerCase()} view. ${phaseText}.`}>
+            {art}
+          </svg>
+          {views}
+          <button type="button" onClick={() => { setScrub(null); setPlaying((p) => !p); }}
+            aria-label={playing ? 'Pause demonstration' : 'Play demonstration'}
+            className="absolute bottom-2 right-2 grid size-10 place-items-center rounded-full bg-raised/90 text-ink">
+            <Icon name={playing ? 'pause' : 'play'} size={18} />
+          </button>
+        </div>
+        <div className="mt-1 flex min-h-10 items-center justify-between gap-3">
+          <p className="truncate text-sm font-medium text-ink" aria-live="polite">{phaseText}</p>
+          {aside}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="overflow-hidden rounded-card border border-hair bg-surface">
+      <div className="relative">
+        <svg viewBox={vb} className="block aspect-[5/4] w-full" role="img"
+          aria-label={`Animated demonstration, ${view.label.toLowerCase()} view. ${phaseText}.`}>
+          {art}
         </svg>
         {demo.views.length > 1 ? (
           <div className="absolute right-3 top-3 flex rounded-full bg-bg/80 p-0.5 text-xs" role="group" aria-label="Camera angle">

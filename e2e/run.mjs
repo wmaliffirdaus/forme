@@ -276,6 +276,14 @@ try {
     await page.waitForURL(/\/live\//);
     sessionUrl = page.url();
     await page.getByText('Set 1 of 2').waitFor(); // week 1 of a comeback plan: 2 sets
+    // The card itself plays the movement while you log; it can be hidden and brought back.
+    const card = page.getByRole('region', { name: 'Current exercise' });
+    await card.getByRole('img', { name: /Animated demonstration/ }).waitFor();
+    await card.getByRole('button', { name: 'Pause demonstration' }).click();
+    await card.getByRole('button', { name: 'Play demonstration' }).waitFor();
+    await card.getByRole('button', { name: 'Hide', exact: true }).click();
+    await card.getByRole('button', { name: 'Show demo' }).click();
+    await card.getByRole('img', { name: /Animated demonstration/ }).waitFor();
     // The (i) button shows the demonstration, muscles and steps mid-workout.
     await page.getByRole('button', { name: 'How to do this exercise' }).click();
     const info = page.getByRole('dialog');
