@@ -11,6 +11,11 @@ describe('security headers', () => {
     expect(read('vercel.json')).toBe(renderVercel());
   });
 
+  it('vercel.json has only fields Vercel accepts (it rejects unknown ones)', () => {
+    const cfg = JSON.parse(read('vercel.json')) as Record<string, unknown>;
+    expect(Object.keys(cfg).sort()).toEqual(['headers', 'rewrites']);
+  });
+
   it('CSP allows no inline or eval script, and no framing', () => {
     const csp = securityHeaders()['Content-Security-Policy']!;
     expect(csp).toContain("script-src 'self'");
