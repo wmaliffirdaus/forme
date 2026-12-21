@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { FormeDB } from '../src/lib/db';
-import { saveRows, softDelete } from '../src/lib/repo';
+import { onLocalWrite, saveBatch, saveRows, softDelete } from '../src/lib/repo';
 import { SyncEngine, type Remote, type RemoteError } from '../src/lib/sync';
 import type { TableName, WorkoutSession, SessionSet } from '../src/domain/types';
 
@@ -81,6 +81,19 @@ describe('saving locally', () => {
     await saveRows('workout_sessions', [session('s1')], db);
     expect(await db.workout_sessions.get('s1')).toBeTruthy();
     expect(await db.outbox.count()).toBe(1);
+  });
+
+  it('tells listeners about writes outside the writer\'s transaction', async () => {
+    let read: unknown = 'not called';
+    const done = new Promise<void>((resolve) => {
+      const off = onLocalWrite(() => {
+        // Reads a table the batch transaction does not cover.
+        db.meta.get('x').then((v) => { read = v; off(); resolve(); }, (e) => { read = e; off(); resolve(); });
+      });
+    });
+    await saveBatch({ workout_sessions: [session('s1')] }, db);
+    await done;
+    expect(read).toBeUndefined();
   });
 
   it('keeps only the latest edit of a row in the queue', async () => {

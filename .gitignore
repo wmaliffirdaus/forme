@@ -10,3 +10,4 @@ e2e/artifacts/
 db-test/.pgdata/
 *.log
 .DS_Store
+dist-e2e

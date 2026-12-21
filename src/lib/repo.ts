@@ -1,9 +1,19 @@
+import Dexie from 'dexie';
 import { db, outboxKey, type FormeDB } from './db';
 import { newId, nowIso } from './ids';
 import type { RowByTable, TableName } from '../domain/types';
 
 type Listener = () => void;
 const writeListeners = new Set<Listener>();
+
+/**
+ * Tells listeners about a write. Runs outside any open transaction: a
+ * listener that reads other tables must not join (and break) the writer's
+ * transaction.
+ */
+function notify() {
+  Dexie.ignoreTransaction(() => writeListeners.forEach((fn) => fn()));
+}
 
 /** The sync scheduler subscribes here to upload soon after a local write. */
 export function onLocalWrite(fn: Listener): () => void {
@@ -37,7 +47,7 @@ export async function saveRows<T extends TableName>(
       }))
     );
   });
-  writeListeners.forEach((fn) => fn());
+  notify();
   return stamped;
 }
 
