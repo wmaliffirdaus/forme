@@ -3,12 +3,15 @@
 import type { ReactNode } from 'react';
 import type { Joints, Vec } from './rig';
 import { SEG, add, dir, dist, lerpV, scale } from './rig';
-import type { Prop, Zone } from './specs';
+import type { Prop } from './specs';
+import type { Zone } from './muscles';
 
 const C = {
-  near: '#5d5d65',
-  far: '#3a3a40',
+  paper: '#151517', // the card behind the figure
+  outline: '#d4d4d8',
+  outlineFar: '#6e6e75',
   lime: '#c5e86c',
+  limeSoft: '#5d6b3a',
   equipFill: '#2a2a2f',
   equipLine: '#7d7d85',
   frame: '#45454c',
@@ -22,11 +25,19 @@ function mix(a: string, b: string, k: number): string {
 }
 
 type Tone = 'near' | 'far';
-interface Ink { body: string; primary: string; secondary: string }
+interface Ink { body: string; line: string; primary: string; secondary: string }
 const INK: Record<Tone, Ink> = {
-  near: { body: C.near, primary: C.lime, secondary: mix(C.near, C.lime, 0.42) },
-  far: { body: C.far, primary: mix(C.far, C.lime, 0.6), secondary: mix(C.far, C.lime, 0.28) }
+  near: { body: C.paper, line: C.outline, primary: C.lime, secondary: C.limeSoft },
+  far: { body: C.paper, line: C.outlineFar, primary: mix(C.paper, C.lime, 0.55), secondary: mix(C.paper, C.lime, 0.22) }
 };
+
+/**
+ * Line-art drawing: the parts are stroked, then filled again on top, so only
+ * the outer outline of their union shows (the FORME anatomical style).
+ */
+function Lined({ line, children }: { line: string; children: ReactNode }) {
+  return <><g stroke={line} strokeWidth={1.7} strokeLinejoin="round">{children}</g><g>{children}</g></>;
+}
 
 const f = (n: number) => n.toFixed(2);
 
@@ -110,20 +121,27 @@ export function Figure({ j, view, props, primary, secondary, box }: FigureProps)
     const ink = INK[tone];
     const side = frontView ? 0 : 1;
     const zs: [Zone, number][] = frontView ? [] : [['biceps', 1], ['triceps', -1]];
-    return (
-      <g>
+    const body = <>
         <Capsule a={sh} b={el} ra={4.7} rb={3.7} fill={ink.body} />
         <Capsule a={el} b={wr} ra={3.6} rb={2.6} fill={ink.body} />
+        <circle cx={f(wr[0])} cy={f(wr[1])} r={3.1} fill={ink.body} />
+      </>;
+    return (
+      <g>
+        <Lined line={ink.line}>{body}</Lined>
         {zs.map(([z, s]) => { const c = zoneInk(z, tone); return c ? <Patch key={z} a={sh} b={el} r={4.3} side={s * side} from={0.25} to={0.8} fill={c} /> : null; })}
         {frontView && (zoneInk('biceps', tone) || zoneInk('triceps', tone)) ? <Patch a={sh} b={el} r={4.3} side={0} from={0.25} to={0.8} fill={(zoneInk('biceps', tone) || zoneInk('triceps', tone))!} /> : null}
         {zoneInk('forearms', tone) ? <Patch a={el} b={wr} r={3.4} side={0} from={0.1} to={0.6} fill={zoneInk('forearms', tone)!} /> : null}
-        <circle cx={f(wr[0])} cy={f(wr[1])} r={3.1} fill={ink.body} />
       </g>
     );
   };
 
   const delts = (tone: Tone, sh: Vec, fwd: Vec) => {
-    const parts: [Zone, number][] = [['rearDelts', -1], ['sideDelts', 0], ['frontDelts', 1]];
+    const all: [Zone, number][] = [['rearDelts', -1], ['sideDelts', 0], ['frontDelts', 1]];
+    // From the front the rear deltoid is hidden; main muscles are drawn last so they stay on top.
+    const parts = all
+      .filter(([z]) => view === 'Side' || z !== 'rearDelts')
+      .sort(([a], [b]) => Number(primary.includes(a)) - Number(primary.includes(b)));
     return parts.map(([z, s]) => {
       const c = zoneInk(z, tone);
       if (!c) return null;
@@ -146,9 +164,11 @@ export function Figure({ j, view, props, primary, secondary, box }: FigureProps)
     }
     return (
       <g>
-        <Capsule a={hip} b={knee} ra={8} rb={5.2} fill={ink.body} />
-        <Capsule a={knee} b={ankle} ra={5.2} rb={3.4} fill={ink.body} />
-        <Capsule a={fa} b={fb} ra={frontView ? 3.6 : 3.8} rb={frontView ? 3.2 : 2.4} fill={ink.body} />
+        <Lined line={ink.line}>
+          <Capsule a={hip} b={knee} ra={8} rb={5.2} fill={ink.body} />
+          <Capsule a={knee} b={ankle} ra={5.2} rb={3.4} fill={ink.body} />
+          <Capsule a={fa} b={fb} ra={frontView ? 3.6 : 3.8} rb={frontView ? 3.2 : 2.4} fill={ink.body} />
+        </Lined>
         {zs.map(([z, s, a, b, seg]) => {
           const c = zoneInk(z, tone);
           if (!c) return null;
@@ -223,12 +243,13 @@ export function Figure({ j, view, props, primary, secondary, box }: FigureProps)
     ? <path key={i} d={p.d} fill={p.solid ? C.equipFill : 'none'} stroke={p.solid ? C.equipLine : C.frame} strokeWidth={p.solid ? 1.1 : 2.4} strokeLinejoin="round" strokeLinecap="round" />
     : null);
 
-  const head = (
-    <g fill={C.near}>
+  const headShape = (
+    <g fill={C.paper}>
       <ellipse cx={f(j.head[0])} cy={f(j.head[1])} rx={SEG.headR * 0.92} ry={SEG.headR} transform={view === 'Side' ? `rotate(${f(j.trunk)} ${f(j.head[0])} ${f(j.head[1])})` : undefined} />
       {view === 'Side' ? (() => { const n = add(j.head, scale(dir(j.trunk + 90 + 8), SEG.headR * 0.86)); return <circle cx={f(n[0])} cy={f(n[1])} r={2.2} />; })() : null}
     </g>
   );
+  const head = <Lined line={C.outline}>{headShape}</Lined>;
 
   if (view === 'Front') {
     const sL = j.shoulderL!, sR = j.shoulderR!, hL = j.hipL!, hR = j.hipR!;
@@ -244,11 +265,13 @@ export function Figure({ j, view, props, primary, secondary, box }: FigureProps)
         {floor}{shapes(back)}
         {leg('near', hL, j.kneeFar, j.ankleFar, 180, true)}
         {leg('near', hR, j.knee, j.ankle, 180, true)}
-        <path d={smooth(torso)} fill={C.near} />
+        <Lined line={C.outline}>
+          <path d={smooth(torso)} fill={C.paper} />
+          <Capsule a={neckBase} b={j.head} ra={4.6} rb={4.6} fill={C.paper} />
+        </Lined>
         {zC('chest') ? <g fill={zC('chest')!}><ellipse cx={f(j.hip[0] - 8)} cy={f(sR[1] + 10)} rx={7.5} ry={5.5} /><ellipse cx={f(j.hip[0] + 8)} cy={f(sR[1] + 10)} rx={7.5} ry={5.5} /></g> : null}
         {zC('abs') ? <rect x={f(j.hip[0] - 5)} y={f(sR[1] + 18)} width={10} height={22} rx={4} fill={zC('abs')!} /> : null}
         {zC('traps') ? <path d={`M${f(neckBase[0] - 4)} ${f(neckBase[1] - 7)} L${f(sL[0] + 4)} ${f(sL[1] - 2)} L${f(neckBase[0])} ${f(neckBase[1] + 4)} L${f(sR[0] - 4)} ${f(sR[1] - 2)} L${f(neckBase[0] + 4)} ${f(neckBase[1] - 7)}Z`} fill={zC('traps')!} /> : null}
-        <Capsule a={neckBase} b={j.head} ra={4.6} rb={4.6} fill={C.near} />
         {head}
         {arm('near', sL, j.elbowFar, j.wristFar, true)}
         {arm('near', sR, j.elbow, j.wrist, true)}
@@ -267,8 +290,11 @@ export function Figure({ j, view, props, primary, secondary, box }: FigureProps)
       {arm('far', o(j.shoulder), o(j.elbowFar), o(j.wristFar))}
       {handProps('far')}
       {leg('far', o(j.hip), o(j.kneeFar), o(j.ankleFar), j.footFar)}
-      <Capsule a={local([1, 48])} b={j.head} ra={4.6} rb={4.6} fill={C.near} />
-      <path d={smooth(TORSO.map(local))} fill={C.near} />
+      <Lined line={C.outline}>
+        <Capsule a={local([1, 48])} b={j.head} ra={4.6} rb={4.6} fill={C.paper} />
+        <path d={smooth(TORSO.map(local))} fill={C.paper} />
+        {headShape}
+      </Lined>
       {(Object.keys(TORSO_ZONES) as Zone[]).map((z) => {
         const c = zoneInk(z, 'near');
         const e = TORSO_ZONES[z];
@@ -276,7 +302,6 @@ export function Figure({ j, view, props, primary, secondary, box }: FigureProps)
         const p = local([e[0], e[1]]);
         return <ellipse key={z} cx={f(p[0])} cy={f(p[1])} rx={e[2]} ry={e[3]} fill={c} transform={`rotate(${f(j.trunk)} ${f(p[0])} ${f(p[1])})`} />;
       })}
-      {head}
       {leg('near', j.hip, j.knee, j.ankle, j.foot)}
       {shapes(front)}
       {arm('near', j.shoulder, j.elbow, j.wrist)}

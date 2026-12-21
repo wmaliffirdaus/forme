@@ -2,11 +2,8 @@
 // up for it. Coordinates are centimetres, floor at y = 0, y grows downwards;
 // see rig.ts for the angle convention.
 import type { Pose, Vec } from './rig';
+export type { Zone } from './muscles';
 
-export type Zone =
-  | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'adductors'
-  | 'chest' | 'abs' | 'obliques' | 'lats' | 'upperBack' | 'lowerBack' | 'traps'
-  | 'frontDelts' | 'sideDelts' | 'rearDelts' | 'biceps' | 'triceps' | 'forearms';
 
 export type Prop =
   | { kind: 'floor' }
@@ -48,8 +45,6 @@ export interface Demo {
    * finish → start. `hold` pauses at the finish position, `rest` at the start.
    */
   tempo: { out: Phase; hold: number; back: Phase; rest: number };
-  primary: Zone[];
-  secondary: Zone[];
   /** Start / finish captions for the step buttons. */
   positions: { start: string; finish: string };
   /** How to use it, in the order you would set up. */
@@ -62,8 +57,6 @@ export const DEMOS: Demo[] = [
   {
     slug: 'goblet-squat',
     tempo: { out: { label: 'Sit down between your heels', seconds: 2 }, hold: 0.4, back: { label: 'Drive up through the whole foot', seconds: 1.3 }, rest: 0.8 },
-    primary: ['quads', 'glutes'],
-    secondary: ['adductors', 'abs'],
     positions: { start: 'Standing tall, dumbbell at the chest', finish: 'Thighs about parallel, heels down' },
     setup: [
       { title: 'Position', text: 'Stand with feet shoulder width apart, toes turned out slightly.' },
@@ -94,8 +87,6 @@ export const DEMOS: Demo[] = [
   {
     slug: 'dumbbell-bench-press',
     tempo: { out: { label: 'Lower the dumbbells to chest level', seconds: 2 }, hold: 0.3, back: { label: 'Press up over the chest', seconds: 1.2 }, rest: 0.7 },
-    primary: ['chest'],
-    secondary: ['triceps', 'frontDelts'],
     positions: { start: 'Arms straight above the chest', finish: 'Dumbbells beside the chest, elbows just below the bench' },
     setup: [
       { title: 'Position', text: 'Lie on a flat bench with head, upper back and hips on the pad. Shoulder blades pulled back and down.' },
@@ -123,8 +114,6 @@ export const DEMOS: Demo[] = [
   {
     slug: 'lat-pulldown',
     tempo: { out: { label: 'Pull elbows down to your ribs', seconds: 1.2 }, hold: 0.4, back: { label: 'Let the bar rise with control', seconds: 2 }, rest: 0.6 },
-    primary: ['lats'],
-    secondary: ['biceps', 'rearDelts', 'upperBack'],
     positions: { start: 'Arms long overhead, thighs locked under the pad', finish: 'Bar at the upper chest, elbows by your ribs' },
     setup: [
       { title: 'Seat', text: 'Sit facing the machine. Set the thigh pad so it presses down on your thighs and stops you lifting off the seat.' },
@@ -160,8 +149,6 @@ export const DEMOS: Demo[] = [
   {
     slug: 'leg-press',
     tempo: { out: { label: 'Lower the platform towards you', seconds: 2 }, hold: 0.3, back: { label: 'Press through the whole foot', seconds: 1.4 }, rest: 0.6 },
-    primary: ['quads', 'glutes'],
-    secondary: ['hamstrings', 'adductors'],
     positions: { start: 'Legs almost straight, knees soft (not locked)', finish: 'Knees at about 90°, lower back still on the pad' },
     setup: [
       { title: 'Seat', text: 'Sit with your back and hips flat against the pad. Set the backrest so your knees are at about 90° at the bottom.' },
@@ -193,8 +180,6 @@ export const DEMOS: Demo[] = [
   {
     slug: 'lateral-raise',
     tempo: { out: { label: 'Raise out to the sides, elbows first', seconds: 1.2 }, hold: 0.3, back: { label: 'Lower slowly to your sides', seconds: 2.2 }, rest: 0.6 },
-    primary: ['sideDelts'],
-    secondary: ['traps', 'frontDelts'],
     positions: { start: 'Arms by your sides, slight bend in the elbows', finish: 'Arms at shoulder height, hands no higher than elbows' },
     setup: [
       { title: 'Position', text: 'Stand tall with feet hip width apart and a soft bend in the knees.' },
@@ -217,9 +202,3 @@ export const DEMOS: Demo[] = [
 ];
 
 export const demoFor = (slug: string): Demo | undefined => DEMOS.find((d) => d.slug === slug);
-
-export const ZONE_LABEL: Record<Zone, string> = {
-  quads: 'Quadriceps', hamstrings: 'Hamstrings', glutes: 'Glutes', calves: 'Calves', adductors: 'Inner thighs',
-  chest: 'Chest', abs: 'Abs', obliques: 'Obliques', lats: 'Lats', upperBack: 'Upper back', lowerBack: 'Lower back', traps: 'Traps',
-  frontDelts: 'Front shoulders', sideDelts: 'Side shoulders', rearDelts: 'Rear shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms'
-};

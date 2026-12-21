@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { Figure } from './Figure';
 import { solveFront, solveSide, type Vec } from './rig';
-import { ZONE_LABEL, type Demo } from './specs';
+import type { Demo } from './specs';
+import { ZONE_INFO, musclesFor } from './muscles';
 
 const ease = (x: number) => 0.5 - Math.cos(Math.PI * x) / 2;
 
@@ -24,6 +25,7 @@ export function sample(demo: Demo, s: number): { t: number; phase: 'out' | 'hold
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function ExerciseDemo({ demo, compact = false }: { demo: Demo; compact?: boolean }) {
+  const use = musclesFor(demo.slug);
   const [viewIdx, setViewIdx] = useState(0);
   const view = demo.views[Math.min(viewIdx, demo.views.length - 1)]!;
   const total = demo.tempo.out.seconds + demo.tempo.hold + demo.tempo.back.seconds + demo.tempo.rest;
@@ -105,7 +107,7 @@ export function ExerciseDemo({ demo, compact = false }: { demo: Demo; compact?: 
     setClock(pos === 0 ? total - demo.tempo.rest / 2 : demo.tempo.out.seconds + demo.tempo.hold / 2);
   };
 
-  const muscles = [...demo.primary.map((z) => ({ z, p: true })), ...demo.secondary.map((z) => ({ z, p: false }))];
+  const muscles = [...use.primary.map((z) => ({ z, p: true })), ...use.secondary.map((z) => ({ z, p: false }))];
 
   return (
     <div className="overflow-hidden rounded-card border border-hair bg-surface">
@@ -115,7 +117,7 @@ export function ExerciseDemo({ demo, compact = false }: { demo: Demo; compact?: 
           <path d={pathD} fill="none" stroke="#c5e86c" strokeOpacity={0.28} strokeWidth={1} strokeDasharray="2 2.5" strokeLinecap="round" />
           <circle cx={path[0]![0]} cy={path[0]![1]} r={1.8} fill="none" stroke="#c5e86c" strokeOpacity={0.5} strokeWidth={0.8} />
           <circle cx={path[24]![0]} cy={path[24]![1]} r={1.8} fill="#c5e86c" fillOpacity={0.5} />
-          <Figure j={j} view={view.label} props={view.props} primary={demo.primary} secondary={demo.secondary} box={[x - (W - w) / 2, y, W, h]} />
+          <Figure j={j} view={view.label} props={view.props} primary={use.primary} secondary={use.secondary} box={[x - (W - w) / 2, y, W, h]} />
           {arrow ? <path d={arrow} fill="none" stroke="#c5e86c" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" /> : null}
         </svg>
         {demo.views.length > 1 ? (
@@ -161,7 +163,7 @@ export function ExerciseDemo({ demo, compact = false }: { demo: Demo; compact?: 
           {muscles.map(({ z, p }) => (
             <li key={z} className="flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs text-ink">
               <span aria-hidden className={`size-2 rounded-full ${p ? 'bg-lime' : 'bg-lime/40'}`} />
-              {ZONE_LABEL[z]}<span className="sr-only">{p ? ' (main)' : ' (helping)'}</span>
+              {ZONE_INFO[z].name}<span className="sr-only">{p ? ' (main)' : ' (helping)'}</span>
             </li>
           ))}
         </ul>
