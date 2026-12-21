@@ -17,6 +17,7 @@ function Glyph({ d, size = 20, className = '' }: { d: string; size?: number; cla
 const DROP = 'M12 3.5c3 3.6 5.5 6.9 5.5 10a5.5 5.5 0 0 1-11 0c0-3.1 2.5-6.4 5.5-10Z';
 const BOWL = 'M3.5 11h17a8.5 8.5 0 0 1-17 0Z M8 7.5c0-1.5 1-2.5 2-3 M12 7c0-1.8 1.2-3 2.5-3.5 M9 20h6';
 const SCALE = 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z M8.5 9.5a5 5 0 0 1 7 0 M12 9.5l1.5-2';
+const CAM = 'M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z';
 const LEAF = 'M5 19c0-8 5-13 14-14-1 9-6 14-14 14Z M5 19l7-7';
 
 function Phone({ label, note, children, tab }: { label: string; note: string; children: ReactNode; tab?: 'nutrition' | 'progress' }) {
@@ -111,7 +112,7 @@ function Today() {
   return (
     <Phone tab="nutrition" label="1 · Nutrition: today"
       note="Energy as a range, not a limit. Protein first because it supports recovery. Water is one tap per glass. Meals log with a + each.">
-      <Top eyebrow="Monday 21 December" title="Nutrition" right={<span className="mb-1 rounded-full border border-line px-3 py-1.5 text-xs text-muted">Training day</span>} />
+      <Top eyebrow="Monday 21 December" title="Nutrition" right={<span className="mb-1 flex h-11 items-center gap-2 rounded-full bg-lime px-4 text-sm font-semibold text-bg"><Glyph d={CAM} size={18} /> Scan</span>} />
       <Example />
       <div className="mx-6 mt-3 rounded-[20px] border border-hair bg-surface p-5">
         <div className="flex items-center gap-5">
@@ -219,9 +220,10 @@ function LogFood() {
             </li>
           ))}
         </ul>
-        <button className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full border border-line text-sm">
-          <Icon name="edit" size={16} /> Quick add: enter calories and macros
-        </button>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button className="flex h-12 items-center justify-center gap-2 rounded-full bg-lime text-sm font-semibold text-bg"><Glyph d={CAM} size={18} /> Scan a meal</button>
+          <button className="flex h-12 items-center justify-center gap-2 rounded-full border border-line text-sm"><Icon name="edit" size={16} /> Quick add</button>
+        </div>
         <p className="mt-3 text-center text-xs text-muted">Values from USDA FoodData Central, rounded.</p>
       </div>
     </Phone>
@@ -430,20 +432,189 @@ function Setup() {
   );
 }
 
+// ───────────── 7–10. AI food scanner
+
+/** Illustration standing in for the user's photo in this design. */
+function FoodArt({ dim = false }: { dim?: boolean }) {
+  return (
+    <svg viewBox="0 0 390 390" preserveAspectRatio="xMidYMid slice" className={`h-full w-full ${dim ? 'opacity-50' : ''}`} aria-hidden>
+      <rect width="390" height="390" fill="#2a2621" />
+      <circle cx="195" cy="200" r="150" fill="#e9e4da" />
+      <circle cx="195" cy="200" r="122" fill="#f3efe7" />
+      <ellipse cx="150" cy="185" rx="62" ry="48" fill="#fbfaf5" />
+      {[...Array(18)].map((_, i) => <ellipse key={i} cx={110 + (i % 6) * 15} cy={160 + Math.floor(i / 6) * 18} rx="6" ry="3" fill="#ece7dc" />)}
+      <path d="M200 150c30-12 70-4 82 20 10 22-6 44-34 48-30 4-60-8-62-30-1-16 4-30 14-38Z" fill="#c98a4b" />
+      <path d="M215 165c18-6 40-2 48 10M212 185c22-4 44 0 52 10" stroke="#a86b34" strokeWidth="4" fill="none" strokeLinecap="round" />
+      {[[160, 260], [185, 275], [212, 262], [238, 272], [140, 245]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="13" fill={i % 2 ? '#4f7d3a' : '#6a9a48'} />)}
+      <path d="M262 245c14 0 26 10 26 22s-12 20-26 20-22-10-22-20 8-22 22-22Z" fill="#d9442f" />
+    </svg>
+  );
+}
+
+function Camera() {
+  return (
+    <Phone label="7 · Scan: camera"
+      note="Opens straight to the camera. One shutter, gallery for an existing photo, and a hint for a good shot. Photos are not kept unless you choose to.">
+      <div className="relative h-full bg-black">
+        <div className="absolute inset-x-0 top-0 h-[470px]"><FoodArt /></div>
+        <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-12">
+          <span className="grid size-11 place-items-center rounded-full bg-black/50"><Icon name="close" /></span>
+          <span className="rounded-full bg-black/50 px-3 py-1.5 text-xs">Scan a meal</span>
+          <span className="grid size-11 place-items-center rounded-full bg-black/50"><Icon name="info" size={20} /></span>
+        </div>
+        {[['left-10 top-28', 'border-l-2 border-t-2 rounded-tl-[18px]'], ['right-10 top-28', 'border-r-2 border-t-2 rounded-tr-[18px]'], ['left-10 top-[372px]', 'border-b-2 border-l-2 rounded-bl-[18px]'], ['right-10 top-[372px]', 'border-b-2 border-r-2 rounded-br-[18px]']].map(([pos, b]) => (
+          <span key={pos} className={`absolute size-10 border-lime ${pos} ${b}`} />
+        ))}
+        <p className="absolute inset-x-0 top-[422px] text-center text-sm"><span className="rounded-full bg-black/60 px-3 py-1.5">Fit the whole plate, from above</span></p>
+        <div className="absolute inset-x-0 bottom-0 h-[284px] bg-bg px-8 pt-8">
+          <div className="flex items-center justify-between">
+            <span className="grid size-12 place-items-center overflow-hidden rounded-[12px] border border-line"><div className="size-12"><FoodArt dim /></div></span>
+            <span className="grid size-[78px] place-items-center rounded-full border-[3px] border-ink"><span className="size-[62px] rounded-full bg-ink" /></span>
+            <span className="grid size-12 place-items-center rounded-full bg-raised text-muted"><Glyph d="M13 3 6 13h5l-1 8 7-10h-5l1-8Z" size={20} /></span>
+          </div>
+          <p className="mt-7 text-center text-xs leading-relaxed text-muted">The photo is sent securely to an AI model to estimate what's on the plate. It isn't stored or used to train models.</p>
+        </div>
+      </div>
+    </Phone>
+  );
+}
+
+function Analysing() {
+  return (
+    <Phone label="8 · Scan: recognising"
+      note="A few seconds. Shows what it is doing in plain words, and you can cancel. Offline: the photo waits and is scanned when you're back online.">
+      <div className="relative h-[430px] overflow-hidden"><FoodArt dim />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-lime/10 to-transparent" />
+        <div className="absolute inset-x-0 top-[200px] h-0.5 bg-lime/70" />
+      </div>
+      <div className="px-6 pt-8">
+        <p className="text-sm text-lime">Recognising your meal</p>
+        <h2 className="mt-1 text-[24px] font-semibold">Looking at the plate…</h2>
+        <ul className="mt-5 flex flex-col gap-3 text-[15px]">
+          <li className="flex items-center gap-3"><Icon name="check" size={18} className="text-lime" /> Finding each food</li>
+          <li className="flex items-center gap-3"><span className="size-[18px] rounded-full border-2 border-lime border-t-transparent" /> Estimating portions</li>
+          <li className="flex items-center gap-3 text-muted"><span className="size-[18px] rounded-full border-2 border-control" /> Working out nutrients</li>
+        </ul>
+        <button className="mt-10 h-12 w-full rounded-full border border-line text-sm text-muted">Cancel</button>
+      </div>
+    </Phone>
+  );
+}
+
+function Conf({ level }: { level: 'high' | 'medium' | 'low' }) {
+  const n = level === 'high' ? 3 : level === 'medium' ? 2 : 1;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted">
+      <span className="flex gap-0.5">{[1, 2, 3].map((i) => <span key={i} className={`h-2.5 w-1 rounded-full ${i <= n ? 'bg-lime' : 'bg-control'}`} />)}</span>
+      {level === 'high' ? 'Sure' : level === 'medium' ? 'Fairly sure' : 'Not sure'}
+    </span>
+  );
+}
+
+function Result() {
+  const items: [string, string, string, 'high' | 'medium' | 'low'][] = [
+    ['Grilled salmon', '1 fillet · about 150 g', '280–340 kcal', 'high'],
+    ['White rice', '1 cup · about 160 g', '180–250 kcal', 'medium'],
+    ['Broccoli', 'about 80 g', '25–35 kcal', 'high'],
+    ['Sauce (looks like teriyaki)', '1–2 tbsp', '30–70 kcal', 'low']
+  ];
+  return (
+    <Phone label="9 · Scan: result to confirm"
+      note="Every number is an estimate with a range and a confidence mark. Nothing is logged until you confirm, and any food or portion can be changed in one tap.">
+      <div className="relative h-[200px] overflow-hidden"><FoodArt />
+        <span className="absolute left-4 top-12 grid size-11 place-items-center rounded-full bg-black/50"><Icon name="back" /></span>
+      </div>
+      <Example />
+      <div className="px-6 pt-2">
+        <p className="text-xs text-muted">AI estimate from your photo</p>
+        <h2 className="mt-1 text-[24px] font-semibold leading-tight">Salmon, rice and broccoli</h2>
+        <div className="mt-3 rounded-[20px] border border-hair bg-surface p-4">
+          <div className="flex items-baseline justify-between">
+            <p className="tnum font-display text-[28px] font-semibold">~640 <span className="text-base text-muted">kcal</span></p>
+            <p className="tnum text-sm text-muted">likely 520–760</p>
+          </div>
+          <div className="tnum mt-3 grid grid-cols-3 gap-2 text-center">
+            {[['Protein', '~40 g', '34–46'], ['Carbs', '~62 g', '48–76'], ['Fat', '~22 g', '16–30']].map(([a, b, c]) => (
+              <div key={a} className="rounded-[12px] bg-raised py-2.5">
+                <p className="text-[11px] text-muted">{a}</p><p className="text-[17px] font-semibold">{b}</p><p className="text-[11px] text-muted">{c}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+        <p className="mb-2 mt-5 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">What we see · tap to change</p>
+        <ul className="overflow-hidden rounded-[20px] border border-hair bg-surface">
+          {items.map(([n, p, k, c], i) => (
+            <li key={n} className={`flex items-center gap-3 px-4 py-3 ${i ? 'border-t border-hair' : ''} ${c === 'low' ? 'bg-raised/60' : ''}`}>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[15px]">{n}</p>
+                <p className="tnum text-xs text-muted">{p} · {k}</p>
+              </div>
+              <div className="flex flex-col items-end gap-1"><Conf level={c} /><span className="text-xs text-lime">{c === 'low' ? 'Check' : 'Edit'}</span></div>
+            </li>
+          ))}
+        </ul>
+        <button className="mt-2 flex h-11 items-center gap-1.5 text-sm text-muted"><Icon name="plus" size={16} /> Add something we missed</button>
+        <div className="mt-2 flex items-center gap-4 rounded-[20px] border border-hair bg-surface p-4">
+          <Plate />
+          <div className="text-sm leading-snug">
+            <p className="font-medium">Well balanced</p>
+            <p className="text-muted">Good protein for recovery after today's session. A bit more veg would round it out.</p>
+          </div>
+        </div>
+        <p className="mt-3 text-xs leading-relaxed text-muted">Photo estimates can be off by 20% or more, mostly on portions, oils and sauces. Check the amounts if you can.</p>
+        <button className="mt-4 h-14 w-full rounded-full bg-lime font-semibold text-bg">Add to lunch</button>
+        <button className="mb-6 mt-2 h-12 w-full rounded-full text-sm text-muted">Retake photo</button>
+      </div>
+    </Phone>
+  );
+}
+
+function Unsure() {
+  return (
+    <Phone label="10 · Scan: when it isn't sure"
+      note="If the AI can't recognise the food well, it says so and offers its best guesses, a search, or quick-add. It never logs a guess silently.">
+      <div className="relative h-[220px] overflow-hidden"><FoodArt dim /></div>
+      <div className="px-6 pt-6">
+        <div className="flex items-start gap-3 rounded-[20px] border border-line bg-surface p-4">
+          <Icon name="info" className="mt-0.5 shrink-0 text-muted" />
+          <div>
+            <p className="font-medium">We couldn't tell exactly what this is</p>
+            <p className="mt-1 text-sm leading-snug text-muted">The photo is a bit dark and some food is covered. Pick the closest match or search for it.</p>
+          </div>
+        </div>
+        <p className="mb-2 mt-6 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Is it one of these?</p>
+        <div className="flex flex-col gap-2">
+          {[['Chicken curry with rice', 'Fairly sure', 'medium'], ['Beef stew with rice', 'Not sure', 'low'], ['Lentil dal with rice', 'Not sure', 'low']].map(([n, , c]) => (
+            <div key={n} className="flex items-center justify-between rounded-[16px] border border-hair bg-surface px-4 py-3.5">
+              <span className="text-[15px]">{n}</span><Conf level={c as 'medium' | 'low'} />
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button className="flex h-12 items-center justify-center gap-2 rounded-full border border-line text-sm"><Icon name="search" size={16} /> Search</button>
+          <button className="flex h-12 items-center justify-center gap-2 rounded-full border border-line text-sm"><Icon name="edit" size={16} /> Enter myself</button>
+        </div>
+        <button className="mt-2 h-12 w-full rounded-full text-sm text-muted">Retake with more light</button>
+      </div>
+    </Phone>
+  );
+}
+
 function App() {
   return (
     <main className="min-h-dvh bg-[#08080a] px-6 py-10">
       <header className="mx-auto mb-8 max-w-3xl">
         <p className="text-sm text-lime">Design for approval</p>
-        <h1 className="mt-1 text-[32px] font-semibold leading-tight">Nutrition & Body Metrics</h1>
+        <h1 className="mt-1 text-[32px] font-semibold leading-tight">Nutrition & Body Metrics + AI Food Scanner</h1>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
-          Six screens built from FORME's own tokens. Guidance is about eating enough and recovering well:
+          Ten screens built from FORME's own tokens, including the AI food scanner (7–10). Guidance is about eating enough and recovering well:
           ranges instead of limits, protein and carbs around training, no red warnings and no streak pressure.
           All numbers shown are example data.
         </p>
       </header>
       <div className="flex flex-wrap justify-center gap-8">
         <Today /><LogFood /><Body /><Meals /><Weekly /><Setup />
+        <div className="w-full" /><Camera /><Analysing /><Result /><Unsure />
       </div>
     </main>
   );
