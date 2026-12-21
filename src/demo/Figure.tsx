@@ -289,7 +289,7 @@ export function Figure({ j, view, props, primary, secondary, box }: FigureProps)
 
   const cable = props.map((p, i) => {
     if (p.kind !== 'cable') return null;
-    const ends: [Vec, Vec][] = [[p.from, p.to === 'ankle' ? j.ankle : j.wrist]];
+    const ends: [Vec, Vec][] = [[p.from, p.to === 'ankle' ? j.ankle : p.to === 'hands' ? lerpV(j.wrist, j.wristFar, 0.5) : j.wrist]];
     if (p.hand === 'both' && view === 'Front') ends.push([[2 * j.hip[0] - p.from[0], p.from[1]], j.wristFar]);
     return (
       <g key={i}>
@@ -339,6 +339,8 @@ export function Figure({ j, view, props, primary, secondary, box }: FigureProps)
           <Capsule a={neckBase} b={j.head} ra={4.6} rb={4.6} fill={C.paper} />
         </Lined>
         {zC('chest') ? <g fill={zC('chest')!}><ellipse cx={f(j.hip[0] - 8)} cy={f(sR[1] + 10)} rx={7.5} ry={5.5} /><ellipse cx={f(j.hip[0] + 8)} cy={f(sR[1] + 10)} rx={7.5} ry={5.5} /></g> : null}
+        {zC('lats') ? <g fill={zC('lats')!}><ellipse cx={f(sL[0] + 6)} cy={f(sR[1] + 22)} rx={3.6} ry={10} /><ellipse cx={f(sR[0] - 6)} cy={f(sR[1] + 22)} rx={3.6} ry={10} /></g> : null}
+        {zC('obliques') ? <g fill={zC('obliques')!}><ellipse cx={f(j.hip[0] - 11)} cy={f(sR[1] + 34)} rx={3.4} ry={8} /><ellipse cx={f(j.hip[0] + 11)} cy={f(sR[1] + 34)} rx={3.4} ry={8} /></g> : null}
         {zC('abs') ? <rect x={f(j.hip[0] - 5)} y={f(sR[1] + 18)} width={10} height={22} rx={4} fill={zC('abs')!} /> : null}
         {zC('traps') ? <path d={`M${f(neckBase[0] - 4)} ${f(neckBase[1] - 7)} L${f(sL[0] + 4)} ${f(sL[1] - 2)} L${f(neckBase[0])} ${f(neckBase[1] + 4)} L${f(sR[0] - 4)} ${f(sR[1] - 2)} L${f(neckBase[0] + 4)} ${f(neckBase[1] - 7)}Z`} fill={zC('traps')!} /> : null}
         {head}

@@ -70,6 +70,8 @@ export interface Limb {
    * as the elbows flaring out on a press. 1 = in the picture plane.
    */
   fore?: number;
+  /** Extra projection for the upper segment only (elbows flaring sideways). */
+  foreUpper?: number;
 }
 
 export interface Pose {
@@ -112,7 +114,7 @@ function chestPoint(shoulder: Vec, trunk: number, rel: Vec): Vec {
 
 function limb(a: Limb, b: Limb, t: number, root: Vec, L1: number, L2: number, shoulder: Vec, trunk: number, hipNow: Vec): { mid: Vec; end: Vec } {
   const k = lerp(a.fore ?? 1, b.fore ?? 1, t);
-  const l1 = L1 * k;
+  const l1 = L1 * k * lerp(a.foreUpper ?? 1, b.foreUpper ?? 1, t);
   const l2 = L2 * k;
   if (a.angles && b.angles) {
     const u = lerp(a.angles[0], b.angles[0], t);

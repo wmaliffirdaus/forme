@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES } from '../src/data/exercises';
-import { DEMOS, demoFor } from '../src/demo/specs';
+import { DEMOS, demoFor, solveView } from '../src/demo/specs';
 import { MUSCLES, ZONE_INFO, type Zone } from '../src/demo/muscles';
 import { ANATOMY } from '../src/demo/anatomy';
-import { SEG, dist, solveFront, solveSide, type Limb, type Vec } from '../src/demo/rig';
+import { SEG, dist, type Limb, type Vec } from '../src/demo/rig';
 
 describe('exercise demonstrations', () => {
   it('every exercise has a demonstration and a muscle mapping', () => {
@@ -33,9 +33,8 @@ describe('exercise demonstrations', () => {
     // the picture; allow 2 cm for a deliberately straight (locked) limb.
     for (const d of DEMOS) {
       for (const v of d.views) {
-        const solve = v.label === 'Front' ? solveFront : solveSide;
         for (const t of [0, 0.25, 0.5, 0.75, 1]) {
-          const j = solve(v.start, v.end, t);
+          const j = solveView(v, t);
           const check = (a: Limb, b: Limb, got: Vec, what: string) => {
             if (a.to && b.to && 'at' in a.to && 'at' in b.to && a.to.at.join() === b.to.at.join()) {
               expect(dist(got, a.to.at), `${d.slug} ${v.label} ${what} at t=${t}`).toBeLessThan(2);
@@ -61,7 +60,7 @@ describe('exercise demonstrations', () => {
         const fore = (l: Limb) => l.fore ?? 1;
         if (fore(v.start.leg) !== 1 || fore(v.end.leg) !== 1) continue;
         for (const t of [0, 0.5, 1]) {
-          const j = solveSide(v.start, v.end, t);
+          const j = solveView(v, t);
           expect(dist(j.hip, j.knee), d.slug).toBeCloseTo(SEG.thigh, 0);
           expect(dist(j.knee, j.ankle), d.slug).toBeCloseTo(SEG.shank, 0);
         }

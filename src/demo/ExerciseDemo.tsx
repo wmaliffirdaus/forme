@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { Figure } from './Figure';
-import { solveFront, solveSide, type Vec } from './rig';
-import type { Demo, View } from './specs';
+import type { Vec } from './rig';
+import { solveView, type Demo, type View } from './specs';
 import { ZONE_INFO, musclesFor } from './muscles';
 
 const ease = (x: number) => 0.5 - Math.cos(Math.PI * x) / 2;
@@ -25,12 +25,12 @@ export function sample(demo: Demo, s: number): { t: number; phase: 'out' | 'hold
 /** The frame for a view: the whole movement and its equipment, with a margin. */
 export function frameFor(view: View): [number, number, number, number] {
   if (view.box) return view.box;
-  const solve = view.label === 'Front' ? solveFront : solveSide;
   const xs: number[] = [], ys: number[] = [];
   const addP = (p: Vec, r = 0) => { xs.push(p[0] - r, p[0] + r); ys.push(p[1] - r, p[1] + r); };
   for (let i = 0; i <= 10; i++) {
-    const q = solve(view.start, view.end, i / 10);
-    [q.hip, q.shoulder, q.elbow, q.wrist, q.elbowFar, q.wristFar, q.knee, q.ankle, q.kneeFar, q.ankleFar].forEach((p) => addP(p, 10));
+    const q = solveView(view, i / 10);
+    [q.hip, q.shoulder, q.elbow, q.wrist, q.elbowFar, q.wristFar, q.knee, q.kneeFar].forEach((p) => addP(p, 10));
+    [q.ankle, q.ankleFar].forEach((p) => addP(p, 22)); // the foot reaches ~20 cm past the ankle
     addP(q.head, 14);
     if (view.props.some((p) => p.kind === 'barbell')) addP(q.wrist, 24);
     if (view.label === 'Front' && view.props.some((p) => p.kind === 'barbell')) { xs.push(q.hip[0] - 110, q.hip[0] + 110); }
@@ -86,22 +86,21 @@ export function ExerciseDemo({ demo, compact = false }: { demo: Demo; compact?: 
   const [scrub, setScrub] = useState<number | null>(null);
   const live = sample(demo, clock);
   const t = scrub ?? live.t;
-  const solve = view.label === 'Front' ? solveFront : solveSide;
-  const j = solve(view.start, view.end, t);
+  const j = solveView(view, t);
 
   const path = useMemo(() => {
     const pts: Vec[] = [];
     for (let i = 0; i <= 24; i++) {
-      const q = solve(view.start, view.end, i / 24);
+      const q = solveView(view, i / 24);
       pts.push(view.trace === 'wrist' ? q.wrist : view.trace === 'ankle' ? q.ankle : q.hip);
     }
     return pts;
-  }, [view, solve]);
+  }, [view]);
   const tracePt = view.trace === 'wrist' ? j.wrist : view.trace === 'ankle' ? j.ankle : j.hip;
   const moving = scrub == null && live.dir !== 0;
   let arrow: string | null = null;
   if (moving) {
-    const q = solve(view.start, view.end, Math.max(0, Math.min(1, t + live.dir * 0.04)));
+    const q = solveView(view, Math.max(0, Math.min(1, t + live.dir * 0.04)));
     const n = view.trace === 'wrist' ? q.wrist : view.trace === 'ankle' ? q.ankle : q.hip;
     const dx = n[0] - tracePt[0], dy = n[1] - tracePt[1];
     const L = Math.hypot(dx, dy);

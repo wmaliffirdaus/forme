@@ -126,8 +126,8 @@ export const MORE: Demo[] = [
     ),
     views: [{
       label: 'Side', trace: 'hip',
-      start: { hip: [-7.3, -43.3], trunk: 75, arm: { to: { at: [40, -3] }, bend: [-1, -0.3] }, leg: { to: { at: [-88.4, -21.6] }, bend: [0, 1], foot: 160 } },
-      end: { hip: [-4.4, -23.1], trunk: 89, arm: { to: { at: [40, -3] }, bend: [-1, -0.3], fore: 0.78 }, leg: { to: { at: [-88.4, -21.6] }, bend: [0, 1], foot: 160 } },
+      start: { hip: [-8.7, -46.4], trunk: 72.7, arm: { to: { at: [34, -3] }, bend: [-1, -0.6] }, leg: { to: { at: [-88.4, -21.6] }, bend: [0, 1], foot: 160 } },
+      end: { hip: [-4.9, -21.8], trunk: 90, arm: { to: { at: [34, -3] }, bend: [-1, -0.6], foreUpper: 0.45 }, leg: { to: { at: [-88.4, -21.6] }, bend: [0, 1], foot: 160 } },
       props: [floor]
     }]
   },
@@ -170,7 +170,7 @@ export const MORE: Demo[] = [
     views: [{
       label: 'Side', trace: 'wrist',
       start: { hip: [0, -86], trunk: 82, head: 5, arm: { to: { at: [52, -32] }, bend: [-1, 0] }, armFar: { to: { at: [55, -42] }, bend: [-1, 0] }, leg: { to: { at: [-12, -7] }, bend: [1, 0] }, legFar: { angles: [165, -90], foot: -180 } },
-      end: { hip: [0, -86], trunk: 82, head: 5, arm: { to: { at: [30, -86] }, bend: [-0.4, -1] }, armFar: { to: { at: [55, -42] }, bend: [-1, 0] }, leg: { to: { at: [-12, -7] }, bend: [1, 0] }, legFar: { angles: [165, -90], foot: -180 } },
+      end: { hip: [0, -86], trunk: 82, head: 5, arm: { to: { at: [24, -72] }, bend: [-0.3, -1] }, armFar: { to: { at: [55, -42] }, bend: [-1, 0] }, leg: { to: { at: [-12, -7] }, bend: [1, 0] }, legFar: { angles: [165, -90], foot: -180 } },
       props: [floor, ...bench(-40, 72, -40), { kind: 'dumbbell', hand: 'near', grip: 'neutral' }]
     }]
   },
@@ -411,8 +411,8 @@ export const MORE: Demo[] = [
     ),
     views: [{
       label: 'Side', trace: 'wrist',
-      start: { hip: [0, -55], trunk: 0, arm: { angles: [-4, -2] }, leg: { to: { at: [42, -7] }, bend: [0.2, -1] } },
-      end: { hip: [0, -55], trunk: 0, arm: { angles: [-8, -160] }, leg: { to: { at: [42, -7] }, bend: [0.2, -1] } },
+      start: { hip: [0, -55], trunk: 0, arm: { angles: [2, 0] }, leg: { to: { at: [42, -7] }, bend: [0.2, -1] } },
+      end: { hip: [0, -55], trunk: 0, arm: { angles: [6, -135] }, leg: { to: { at: [42, -7] }, bend: [0.2, -1] } },
       props: [floor, ...bench(-30, 26, -47), { kind: 'goblet' }]
     }]
   },
@@ -641,7 +641,7 @@ export const MORE: Demo[] = [
     views: [{
       label: 'Side', trace: 'hip',
       start: { hip: [-8.6, -30], trunk: 83, arm: { angles: [180, 90] }, leg: { to: { at: [-82, -9] }, bend: [0, 1], foot: -90 } },
-      end: { hip: [-8.3, -27.9], trunk: 80.5, arm: { angles: [180, 90] }, leg: { to: { at: [-91, -16] }, bend: [0, 1], foot: 170 } },
+      end: { hip: [-8.3, -27.9], trunk: 80.5, arm: { angles: [180, 90] }, leg: { to: { at: [-91, -19] }, bend: [0, 1], foot: -195 } },
       props: [floor]
     }]
   },

@@ -1,7 +1,7 @@
 // Demonstration data: how each exercise moves, what it works and how to set
 // up for it. Coordinates are centimetres, floor at y = 0, y grows downwards;
 // see rig.ts for the angle convention.
-import type { Pose, Vec } from './rig';
+import { solveFront, solveSide, type Joints, type Pose, type Vec } from './rig';
 export type { Zone } from './muscles';
 import { MORE } from './more';
 
@@ -15,7 +15,7 @@ export type Prop =
   /** One dumbbell held upright against the chest with both hands. */
   | { kind: 'goblet' }
   /** A cable from a fixed pulley to the hand. */
-  | { kind: 'cable'; from: Vec; hand?: 'near' | 'both'; to?: 'wrist' | 'ankle'; lever?: boolean }
+  | { kind: 'cable'; from: Vec; hand?: 'near' | 'both'; to?: 'wrist' | 'ankle' | 'hands'; lever?: boolean }
   /** A loaded barbell: end-on plate in the side view, full bar in the front view. */
   | { kind: 'barbell' }
   /** A foam roller pad on the shin / ankle or on top of the shoulders. */
@@ -33,6 +33,8 @@ export interface View {
   /** [x, y, width, height]; computed from the movement when left out. */
   box?: [number, number, number, number];
   start: Pose;
+  /** Optional halfway pose, for paths that are not a straight blend (e.g. elbows sweeping down and out). */
+  mid?: Pose;
   end: Pose;
   props: Prop[];
   /** The point whose path is drawn as the range of motion. */
@@ -132,11 +134,32 @@ const BASE: Demo[] = [
     ],
     views: [
       {
+        label: 'Front',
+        trace: 'wrist',
+        start: { hip: [0, -57], trunk: 0, arm: { to: { at: [38, -158] }, bend: [1, 0] }, leg: { to: { at: [22, -7] }, bend: [1, 0], fore: 0.6 } },
+        mid: { hip: [0, -57], trunk: 0, arm: { to: { at: [40, -130] }, bend: [1, 0.4] }, leg: { to: { at: [22, -7] }, bend: [1, 0], fore: 0.6 } },
+        end: { hip: [0, -57], trunk: 0, arm: { to: { at: [38, -101] }, bend: [0.6, 1] }, leg: { to: { at: [22, -7] }, bend: [1, 0], fore: 0.6 } },
+        props: [
+          { kind: 'floor' },
+          { kind: 'shape', layer: 'back', d: 'M -70 0 L -70 -226 L 70 -226 L 70 0 M -84 0 L -56 0 M 56 0 L 84 0' },
+          { kind: 'shape', layer: 'back', d: 'M -4 -222 a 4 4 0 1 0 8 0 a 4 4 0 1 0 -8 0' },
+          { kind: 'shape', layer: 'back', solid: true, d: 'M -26 -50 L 26 -50 L 26 -43 L -26 -43 Z' },
+          { kind: 'shape', layer: 'back', d: 'M 0 -43 L 0 0 M -18 0 L 18 0' },
+          { kind: 'shape', layer: 'front', solid: true, d: 'M -32 -66 L 32 -66 L 32 -59 L -32 -59 Z' },
+          { kind: 'cable', from: [0, -218], to: 'hands' },
+          { kind: 'bar' }
+        ]
+      },
+      {
         label: 'Side',
         box: [-110, -232, 290, 232],
         trace: 'wrist',
-        start: { hip: [0, -57], trunk: -6, head: 4, arm: { to: { at: [9, -160] }, bend: [-1, 0.3] }, leg: { to: { at: [46, -7] }, bend: [0.4, -1] } },
-        end: { hip: [0, -57], trunk: -14, head: -8, arm: { to: { chest: [13, 3] }, bend: [-1, 0.6], fore: 0.82 }, leg: { to: { at: [46, -7] }, bend: [0.4, -1] } },
+        // Wide grip: the elbows travel down and out to the sides (towards you in
+        // this view), so the arm looks shorter halfway and the bar passes in
+        // front of the face.
+        start: { hip: [0, -57], trunk: -6, head: 4, arm: { to: { at: [9, -160] }, bend: [-0.2, 1] }, leg: { to: { at: [46, -7] }, bend: [0.4, -1] } },
+        mid: { hip: [0, -57], trunk: -10, head: -2, arm: { to: { at: [8, -128] }, bend: [-0.2, 1], fore: 0.62 }, leg: { to: { at: [46, -7] }, bend: [0.4, -1] } },
+        end: { hip: [0, -57], trunk: -14, head: -8, arm: { to: { chest: [13, 3] }, bend: [-0.6, 1], fore: 0.62 }, leg: { to: { at: [46, -7] }, bend: [0.4, -1] } },
         props: [
           { kind: 'floor' },
           // column, top beam and pulley
@@ -210,5 +233,12 @@ const BASE: Demo[] = [
 ];
 
 export const DEMOS: Demo[] = [...BASE, ...MORE];
+
+/** The figure at position t (0 = start, 1 = finish) of a view, through its halfway pose if it has one. */
+export function solveView(view: View, t: number): Joints {
+  const solve = view.label === 'Front' ? solveFront : solveSide;
+  if (!view.mid) return solve(view.start, view.end, t);
+  return t <= 0.5 ? solve(view.start, view.mid, t * 2) : solve(view.mid, view.end, (t - 0.5) * 2);
+}
 
 export const demoFor = (slug: string): Demo | undefined => DEMOS.find((d) => d.slug === slug);
