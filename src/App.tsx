@@ -19,6 +19,12 @@ const WorkoutEditor = lazy(() => import('./screens/WorkoutEditor'));
 const LiveGym = lazy(() => import('./screens/LiveGym'));
 const Library = lazy(() => import('./screens/Library'));
 const ExerciseDetail = lazy(() => import('./screens/ExerciseDetail'));
+const Nutrition = lazy(() => import('./screens/Nutrition'));
+const Scan = lazy(() => import('./screens/Scan'));
+const NutritionSetup = lazy(() => import('./screens/NutritionSetup'));
+const NutritionPlan = lazy(() => import('./screens/NutritionPlan'));
+const NutritionWeek = lazy(() => import('./screens/NutritionWeek'));
+const BodyGoals = lazy(() => import('./screens/BodyGoals'));
 const Progress = lazy(() => import('./screens/Progress'));
 const SessionDetail = lazy(() => import('./screens/SessionDetail'));
 const ProfileScreen = lazy(() => import('./screens/Profile'));
@@ -106,6 +112,11 @@ export default function App() {
               <Route path="/workout/:workoutId" element={<RequireReady key="editor"><WorkoutEditor /></RequireReady>} />
               <Route path="/exercises/:slug" element={<RequireReady key="exercise"><ExerciseDetail /></RequireReady>} />
               <Route path="/progress/session/:sessionId" element={<RequireReady key="session"><SessionDetail /></RequireReady>} />
+              <Route path="/nutrition/scan" element={<RequireReady key="scan"><Scan /></RequireReady>} />
+              <Route path="/nutrition/setup" element={<RequireReady key="nutrition-setup"><NutritionSetup /></RequireReady>} />
+              <Route path="/nutrition/plan" element={<RequireReady key="nutrition-plan"><NutritionPlan /></RequireReady>} />
+              <Route path="/nutrition/week" element={<RequireReady key="nutrition-week"><NutritionWeek /></RequireReady>} />
+              <Route path="/progress/body" element={<RequireReady key="body"><BodyGoals /></RequireReady>} />
               <Route path="/recovery" element={<RequireReady key="recovery"><Recovery /></RequireReady>} />
               <Route path="/journal" element={<RequireReady key="journal"><JournalList /></RequireReady>} />
               <Route path="/journal/:entryId" element={<RequireReady key="journal-entry"><JournalEditor /></RequireReady>} />
@@ -118,6 +129,7 @@ export default function App() {
                 <Route index element={<Home />} />
                 <Route path="/workout" element={<Planner />} />
                 <Route path="/exercises" element={<Library />} />
+                <Route path="/nutrition" element={<Nutrition />} />
                 <Route path="/progress" element={<Progress />} />
                 <Route path="/profile" element={<ProfileScreen />} />
               </Route>

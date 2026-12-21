@@ -44,6 +44,70 @@ export interface Profile extends SyncedRow {
   theme: 'dark' | 'system';
   reminders: boolean;
   onboarded: boolean;
+  // Nutrition & body (optional: absent on rows from older versions).
+  height_cm?: number | null;
+  birth_year?: number | null;
+  sex?: Sex | null;
+  activity?: Activity | null;
+  nutrition_goal?: NutritionGoal | null;
+  nutrition_caution?: boolean;
+}
+
+export type Sex = 'male' | 'female';
+export type Activity = 'low' | 'moderate' | 'high';
+export type NutritionGoal = 'build' | 'maintain' | 'lose' | 'energy';
+export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snack'];
+
+export interface BodyWeight extends SyncedRow {
+  day: string;
+  kg: number;
+}
+
+/** Calories and macros of a food or meal. */
+export interface Nutrients {
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+}
+
+export interface FoodEntry extends SyncedRow, Nutrients {
+  day: string;
+  meal: Meal;
+  name: string;
+  amount: string;
+  servings: number;
+  source: 'food' | 'quick' | 'scan' | 'meal';
+  food_key: string | null;
+  planned: boolean;
+  detail: ScanDetail | null;
+}
+
+export interface WaterLog extends SyncedRow {
+  day: string;
+  ml: number;
+}
+
+/** One food inside a saved meal or a scan. Values are for the whole portion. */
+export interface MealItem extends Nutrients {
+  name: string;
+  amount: string;
+}
+
+export interface SavedMeal extends SyncedRow, Nutrients {
+  name: string;
+  meal: Meal | null;
+  items: MealItem[];
+  last_used_at: string | null;
+}
+
+export type Confidence = 'high' | 'medium' | 'low';
+
+/** What a scan saw, kept with the logged entry (no photo). */
+export interface ScanDetail {
+  items: (MealItem & { confidence: Confidence; low: Nutrients; high: Nutrients })[];
+  confidence: Confidence;
 }
 
 /** Answers from the Gym Comeback assessment. */
@@ -145,7 +209,11 @@ export type TableName =
   | 'session_sets'
   | 'recovery_checkins'
   | 'journal_entries'
-  | 'user_achievements';
+  | 'user_achievements'
+  | 'body_weights'
+  | 'food_entries'
+  | 'water_logs'
+  | 'saved_meals';
 
 export interface RowByTable {
   profiles: Profile;
@@ -157,6 +225,10 @@ export interface RowByTable {
   recovery_checkins: RecoveryCheckin;
   journal_entries: JournalEntry;
   user_achievements: UserAchievement;
+  body_weights: BodyWeight;
+  food_entries: FoodEntry;
+  water_logs: WaterLog;
+  saved_meals: SavedMeal;
 }
 
 /** Parents before children, so foreign keys hold during upload. */
@@ -169,5 +241,9 @@ export const SYNC_ORDER: TableName[] = [
   'session_sets',
   'recovery_checkins',
   'journal_entries',
-  'user_achievements'
+  'user_achievements',
+  'body_weights',
+  'food_entries',
+  'water_logs',
+  'saved_meals'
 ];

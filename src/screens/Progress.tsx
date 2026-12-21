@@ -50,6 +50,7 @@ export default function Progress() {
       </div>
 
       <div className="mb-5 grid grid-cols-2 gap-3 px-6">
+        <RowLink to="/progress/body" icon="chart" label="Body & goals" />
         <RowLink to="/journal" icon="book" label="Journal" />
         <RowLink to="/recovery" icon="moon" label="Recovery" />
         <RowLink to="/report" icon="report" label="Weekly report" />

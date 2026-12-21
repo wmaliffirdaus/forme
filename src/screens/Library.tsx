@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router';
-import { PageTitle } from '../components/ui';
+import { Header } from '../components/ui';
 import { ExerciseRow, MuscleChips, SearchBox, useExerciseFilter } from '../components/ExercisePicker';
 
 export default function Library() {
@@ -7,7 +7,7 @@ export default function Library() {
   const f = useExerciseFilter();
   return (
     <div>
-      <PageTitle title="Exercises" eyebrow={`${f.results.length} exercises`} />
+      <Header back="/workout" title="Exercise library" sub={`${f.results.length} exercises`} />
       <div className="px-6">
         <SearchBox value={f.query} onChange={f.setQuery} />
         <div className="mt-3">

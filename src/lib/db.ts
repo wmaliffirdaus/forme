@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type {
+  BodyWeight, FoodEntry, SavedMeal, WaterLog,
   JournalEntry, Profile, Program, ProgramExercise, ProgramWorkout, RecoveryCheckin, SessionSet, TableName, UserAchievement, WorkoutSession
 } from '../domain/types';
 
@@ -31,6 +32,10 @@ export class FormeDB extends Dexie {
   recovery_checkins!: EntityTable<RecoveryCheckin, 'id'>;
   journal_entries!: EntityTable<JournalEntry, 'id'>;
   user_achievements!: EntityTable<UserAchievement, 'id'>;
+  body_weights!: EntityTable<BodyWeight, 'id'>;
+  food_entries!: EntityTable<FoodEntry, 'id'>;
+  water_logs!: EntityTable<WaterLog, 'id'>;
+  saved_meals!: EntityTable<SavedMeal, 'id'>;
   outbox!: EntityTable<OutboxEntry, 'key'>;
   meta!: EntityTable<MetaEntry, 'key'>;
 
@@ -54,6 +59,13 @@ export class FormeDB extends Dexie {
     // Phase 3: achievements (the comeback assessment lives on programmes).
     this.version(3).stores({
       user_achievements: 'id, key'
+    });
+    // Nutrition & body metrics.
+    this.version(4).stores({
+      body_weights: 'id, day',
+      food_entries: 'id, day',
+      water_logs: 'id, day',
+      saved_meals: 'id'
     });
   }
 }

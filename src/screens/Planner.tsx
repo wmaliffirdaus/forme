@@ -27,7 +27,7 @@ export default function Planner() {
   if (!program)
     return (
       <>
-        <PageTitle title="Workout" />
+        <PageTitle title="Workout" right={<Link to="/exercises" className="mb-1 flex h-10 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm"><Icon name="book" size={16} /> Exercises</Link>} />
         <Empty
           icon="calendar"
           title="No plan yet"
@@ -51,6 +51,7 @@ export default function Planner() {
       <PageTitle
         eyebrow={program.kind === 'comeback' ? `Gym Comeback · Week ${programWeek(program, new Date())} of ${program.total_weeks}` : program.name}
         title="Your week"
+        right={<Link to="/exercises" className="mb-1 flex h-10 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm"><Icon name="book" size={16} /> Exercises</Link>}
       />
 
       {params.get('welcome') && (

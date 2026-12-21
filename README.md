@@ -10,6 +10,7 @@
 | 2 | Analytics and charts, personal-record board, journal, recovery check-ins | **Built and tested** |
 | 3 | Smart Coach, Gym Comeback Mode, weekly reports, achievements, comeback timeline | **Built and tested** (the coach is rule-based, see below) |
 | 4 | Offline, performance, mobile layouts, PWA install, security testing, full functionality testing | **Built and tested** (see "Phase 4" below) |
+| 5 | Nutrition & body metrics, AI food scanner | **Built and tested**, except the built-in food list (see "Nutrition" below) |
 
 There is no fake data anywhere: every number on screen comes from what you log.
 
@@ -40,6 +41,14 @@ You need Node 22.22+ and a Supabase project (the free plan is enough).
    ```
    Supabase gives the function its secret key at runtime; it is never in this repository or in the app. Until it is deployed, "Delete account" in the app says so and deletes nothing.
 
+6. **AI food scanner (optional).** Deploy the scan function and give it an Anthropic API key:
+   ```bash
+   npx supabase@3.7.0 functions deploy scan-food
+   npx supabase@3.7.0 secrets set ANTHROPIC_API_KEY=...        # from platform.claude.com → API keys
+   npx supabase@3.7.0 secrets set SCAN_DAILY_LIMIT=20          # optional, scans per user per 24 h
+   ```
+   The key lives only in Supabase's function secrets, never in the app or this repository. Without it the scanner says it isn't available and everything else works.
+
 **Deploy:** run `npm run build` and upload `dist/` to Netlify, Vercel or Cloudflare Pages. The security headers and the single-page-app fallback ship with the build (`public/_headers`, `public/_redirects`, `vercel.json`). HTTPS is required for installation and the service worker. If you use a Supabase custom domain, add it to `connect-src` in `security-headers.mjs` and run `npm run gen:headers`.
 
 ## Deploy with only a phone
@@ -48,9 +57,11 @@ No terminal needed: GitHub runs the Supabase commands, and Vercel builds the app
 
 1. **Supabase** (supabase.com in your phone's browser): create a project and note its database password. Copy the **Project ID** (Project Settings → General), the **Project URL** and the **publishable key** (Project Settings → API). Create a **personal access token** (Account → Access Tokens).
 2. **GitHub secrets** (github.com in the browser → this repo → Settings → Secrets and variables → Actions → New repository secret): add `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_ID` and `SUPABASE_DB_PASSWORD`.
-3. **Run the setup:** Actions tab → *Supabase deploy* → *Run workflow*. When it shows a green tick, the database and the delete-account function are ready.
+3. **Run the setup:** Actions tab → *Supabase deploy* → *Run workflow*. When it shows a green tick, the database and the delete-account and scan-food functions are ready.
 4. **Vercel** (vercel.com, sign in with GitHub): Add New → Project → pick this repo → add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` → Deploy.
 5. **Supabase → Authentication → URL Configuration:** set Site URL to your Vercel address and add `<address>/reset-password` to Redirect URLs. Optionally add the address as the `ALLOWED_ORIGINS` secret in GitHub and run the workflow again.
+
+6. **Food scanner key (optional):** Supabase → Edge Functions → Secrets → add `ANTHROPIC_API_KEY` with a key from platform.claude.com (API keys). Never paste it anywhere else.
 
 After that, every push redeploys the app, and changes under `supabase/` update the database.
 
@@ -85,6 +96,19 @@ After that, every push redeploys the app, and changes under `supabase/` update t
 - **Security:** strict Content-Security-Policy (no inline or eval script, only Supabase as an API, no framing), HSTS, nosniff, referrer and permissions policies; the build fails if a secret key or a source map would ship (`scripts/check-bundle.mjs`); row-level security tests; `npm audit --omit=dev` reports 0 vulnerabilities.
 - **Performance** (Lighthouse 13.9, simulated mid-range phone on slow 4G, first visit): Performance 96–97, Accessibility 100, Best Practices 100, SEO 100; first paint 0.8 s, largest paint 2.7 s, no layout shift. The first download is about 122 KB gzipped; the Home screen, charts and other screens load on demand and are precached.
 
+## Nutrition
+
+The **Nutrition** tab replaces the Exercises tab; the exercise library is now a button on the Workout screen.
+
+- **Today:** energy eaten against a personal range, protein / carbs / fat bars with ranges, water (+250 / +500 ml, +0.5 L on training days), meals with planned items, and a recovery tip after training.
+- **Personal ranges** (`src/domain/nutrition.ts`): Mifflin-St Jeor resting energy × activity; build +250 kcal; lose fat gently at most −400 kcal (15%) and never below resting energy; protein 1.4–2.0 g/kg (1.6–2.2 when losing); fat 20–35%; carbs fill the rest. Water follows EFSA (2.0 / 2.5 L a day from all sources; about 80% from drinks). Sources are linked in the app (Progress → Body & goals).
+- **No numbers mode:** choosing "Eat for energy", ticking "Hide calorie numbers", being under 18 or skipping the details shows balanced-plate guidance instead of calories.
+- **AI food scanner:** photo → resized to 1280 px JPEG on the phone → `scan-food` Edge Function → Claude Opus 5.5 with a strict JSON schema. Results show low–high ranges and confidence per item, can be edited or removed, and adjusted by portion (½× to 2×). Unclear photos give guesses and manual entry, never invented numbers. Server-side fallbacks are on, so a safety-classifier false positive is retried on Anthropic's recommended fallback model. The photo isn't stored; only the time of each scan is kept, for the daily limit (default 20 per 24 hours).
+- **Save as my meal:** a scanned meal can be saved and logged again in one tap (My meals, Recent), with no new scan.
+- **Meal plan, weekly report, Body & goals:** plan the next 7 days and tap "Eaten"; weekly averages count only logged days; weight log with a 7-entry trend in kg or lb.
+
+**Not finished:** the built-in food list (Malaysian dishes and basics). It will be filled only from the Malaysian Food Composition Database (MyFCD) and USDA FoodData Central with a source on each food; MyFCD was down for maintenance when this was built, so the list is empty and its food-group filters are hidden. Search covers your Recent foods and My meals meanwhile.
+
 ## Exercise demonstrations
 
 Every one of the 40 exercises has:
@@ -99,9 +123,9 @@ They appear on the exercise screen and in the (i) sheet during a workout (loaded
 
 ## What is tested
 
-- **Unit (81 tests):** every exercise has a demonstration and a muscle mapping, no muscle is both main and helping, planted hands and feet never slide and limbs never stretch during a rep; sync upload order, retries, rejected rows, edits made during an upload, paging, last-write-wins, no duplicates; the Comeback plan (max 4 days, equipment, eased-in sets); records; units; dates; weekly analytics, exercise trends, records board, sets per muscle; recovery trends and advice; one check-in per day across devices; the comeback assessment, protected areas and phases; every coach rule (including: no increases while recovery is poor or before the Build phase, and no "skipped" verdict from workouts ended early); the weekly report; achievements, records and challenges; badges saved once; the account-deletion function (user taken from the verified token only, typed confirmation, POST only, origin allowlist, no internal errors leaked); security headers (no inline or eval script, no framing, deploy files in sync).
-- **Database (33 checks):** each user sees and changes only their own rows; anonymous access is refused; rows cannot be attached to another user's data; duplicate set slots are refused; the comeback assessment must be a small JSON object; one badge per user per key; deleting an account empties all 9 user tables.
-- **End to end (33 checks):** security headers served → sign-up → onboarding with the fitness check (assessment saved, protected-shoulder exercises left out) → plan uploads → exercise screen (muscle map, tap a muscle for its name, demonstration player) → start a workout → the (i) sheet shows the demonstration and muscles → log sets → reload → offline logging and offline reload → finish offline, first badges shown → back online, everything uploads exactly once → history → units → a second workout prefilled from last time sets a record → charts, table view and records board → recovery check-in and advice (one row per day) → journal entry linked to a workout → Smart Coach (explains itself, changes nothing on its own, no increases in the Return phase) → Gym Comeback screen → weekly report and week navigation → achievements (earned, locked, weekly challenge, no duplicates) → timeline → a second device downloads everything without duplicating badges → every screen at 390 px (axe accessibility scan: no serious or critical issues), 320 px, tablet and landscape (no sideways scrolling) with every internal link resolving → data export → install card → a second device, which also opens never-visited screens offline → sign-out clears the device → a screen that fails to load shows a recovery message → account deletion when the server function is missing (nothing deleted) and when it is deployed (server and device emptied) → a new version waits for the user's tap, then updates. The whole run is under the production Content-Security-Policy; any violation fails it.
+- **Unit (103 tests):** nutrition ranges, plate mode, totals, balance, weight trend and weekly report; the scan function (sign-in required, image type and size checked, daily limit without calling the model, failed scans given back, refusals shown as "not recognised", origin allowlist, model output clamped, schema closed);  every exercise has a demonstration and a muscle mapping, no muscle is both main and helping, planted hands and feet never slide and limbs never stretch during a rep; sync upload order, retries, rejected rows, edits made during an upload, paging, last-write-wins, no duplicates; the Comeback plan (max 4 days, equipment, eased-in sets); records; units; dates; weekly analytics, exercise trends, records board, sets per muscle; recovery trends and advice; one check-in per day across devices; the comeback assessment, protected areas and phases; every coach rule (including: no increases while recovery is poor or before the Build phase, and no "skipped" verdict from workouts ended early); the weekly report; achievements, records and challenges; badges saved once; the account-deletion function (user taken from the verified token only, typed confirmation, POST only, origin allowlist, no internal errors leaked); security headers (no inline or eval script, no framing, deploy files in sync).
+- **Database (50 checks):** nutrition rows are private to each user and range-checked (height, weight, meal, energy, scan detail size); nobody but the server can read or write the scan log; each user sees and changes only their own rows; anonymous access is refused; rows cannot be attached to another user's data; duplicate set slots are refused; the comeback assessment must be a small JSON object; one badge per user per key; deleting an account empties all 14 user tables.
+- **End to end (40 checks):** nutrition setup in lb → personal ranges; water and quick add; scanning a meal (mocked function) with ranges, confidence, editing and Save as my meal; logging a saved meal again without a scan; an unclear photo; Body & goals weight log; meal plan and weekly report; plus the earlier flow: security headers served → sign-up → onboarding with the fitness check (assessment saved, protected-shoulder exercises left out) → plan uploads → exercise screen (muscle map, tap a muscle for its name, demonstration player) → start a workout → the (i) sheet shows the demonstration and muscles → log sets → reload → offline logging and offline reload → finish offline, first badges shown → back online, everything uploads exactly once → history → units → a second workout prefilled from last time sets a record → charts, table view and records board → recovery check-in and advice (one row per day) → journal entry linked to a workout → Smart Coach (explains itself, changes nothing on its own, no increases in the Return phase) → Gym Comeback screen → weekly report and week navigation → achievements (earned, locked, weekly challenge, no duplicates) → timeline → a second device downloads everything without duplicating badges → every screen at 390 px (axe accessibility scan: no serious or critical issues), 320 px, tablet and landscape (no sideways scrolling) with every internal link resolving → data export → install card → a second device, which also opens never-visited screens offline → sign-out clears the device → a screen that fails to load shows a recovery message → account deletion when the server function is missing (nothing deleted) and when it is deployed (server and device emptied) → a new version waits for the user's tap, then updates. The whole run is under the production Content-Security-Policy; any violation fails it.
 
 **Not tested here:** a real Supabase project. Auth was exercised against a mock that mirrors Supabase's API. After step 3 above, sign up once by hand to confirm email delivery and redirect URLs.
 

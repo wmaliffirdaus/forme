@@ -71,10 +71,10 @@ export function ChartFrame({ title, summary, children }: { title: string; summar
   );
 }
 
-export function WeeklyBars({ data, format, valueLabel, height = 180 }: { data: Datum[]; format(v: number): string; valueLabel: string; height?: number }) {
+export function WeeklyBars({ data, format, valueLabel, height = 180, per = 'week' }: { data: Datum[]; format(v: number): string; valueLabel: string; height?: number; per?: 'week' | 'day' }) {
   return (
     <>
-      <div style={{ height }} role="img" aria-label={`${valueLabel} per week: ${data.map((d) => `${d.full} ${d.value === null ? 'none' : format(d.value)}`).join(', ')}`}>
+      <div style={{ height }} role="img" aria-label={`${valueLabel} per ${per}: ${data.map((d) => `${d.full} ${d.value === null ? 'none' : format(d.value)}`).join(', ')}`}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 0, bottom: 0, left: -12 }} barCategoryGap="20%">
             <CartesianGrid vertical={false} stroke={GRID} strokeWidth={1} />

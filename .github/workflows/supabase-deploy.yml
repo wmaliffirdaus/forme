@@ -1,4 +1,4 @@
-# Sets up the Supabase database and the delete-account function from GitHub,
+# Sets up the Supabase database and the delete-account and scan-food functions from GitHub,
 # so no computer is needed. Runs when you start it by hand (Actions tab →
 # "Supabase deploy" → Run workflow) and whenever supabase/ changes on the
 # repository's default branch.
@@ -8,6 +8,9 @@
 #   SUPABASE_PROJECT_ID    Project Settings → General → Project ID (20 letters)
 #   SUPABASE_DB_PASSWORD   the database password chosen when creating the project
 #   ALLOWED_ORIGINS        optional: your app address, e.g. https://forme-xxxx.vercel.app
+#
+# The food scanner also needs ANTHROPIC_API_KEY, set in the Supabase dashboard
+# (Edge Functions -> Secrets), not here.
 name: Supabase deploy
 
 on:
@@ -55,6 +58,9 @@ jobs:
 
       - name: Deploy the delete-account function
         run: npx -y supabase@3.7.0 functions deploy delete-account --use-api --yes
+
+      - name: Deploy the scan-food function (AI food scanner)
+        run: npx -y supabase@3.7.0 functions deploy scan-food --use-api --yes
 
       - name: Restrict the function to your app's address (optional)
         if: env.ALLOWED_ORIGINS != ''

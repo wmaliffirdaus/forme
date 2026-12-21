@@ -46,6 +46,18 @@ let clock = Date.now();
 let offline = false;
 let upserts = 0;
 let deleteDeployed = false;
+const scanCalls = [];
+let scanRecognises = true;
+const SCAN_RESULT = {
+  recognised: true, confidence: 'medium', meal_name: 'Nasi lemak set',
+  items: [
+    { name: 'Nasi lemak', ingredients: ['coconut rice', 'sambal', 'anchovies', 'peanuts'], portion: '1 plate', grams: 300, confidence: 'medium',
+      kcal: { low: 500, mid: 600, high: 750 }, protein_g: { low: 12, mid: 15, high: 18 }, carbs_g: { low: 70, mid: 80, high: 90 }, fat_g: { low: 20, mid: 25, high: 32 } },
+    { name: 'Fried egg', ingredients: ['egg', 'oil'], portion: '1 egg', grams: 50, confidence: 'high',
+      kcal: { low: 80, mid: 90, high: 110 }, protein_g: { low: 6, mid: 6, high: 7 }, carbs_g: { low: 0, mid: 0, high: 1 }, fat_g: { low: 6, mid: 7, high: 9 } }
+  ],
+  balance: 'Mostly carbohydrate and fat, with some protein.', suggestion: 'Add cucumber or a side of vegetables, and a glass of water.', guesses: [], note: 'Sambal and coconut rice vary a lot.'
+};
 const table = (t) => store.get(t) ?? store.set(t, new Map()).get(t);
 
 async function mock(route) {
@@ -65,6 +77,13 @@ async function mock(route) {
     assert.deepEqual(req.postDataJSON(), { confirm: 'DELETE' });
     for (const t of store.values()) for (const [id, row] of t) if (row.user_id === USER_ID) t.delete(id);
     return json(200, { deleted: true });
+  }
+  if (url.pathname === '/functions/v1/scan-food') {
+    assert.equal(req.headers().authorization, `Bearer ${token}`, 'scan is called with the user token');
+    const body = req.postDataJSON();
+    scanCalls.push(body);
+    const result = scanRecognises ? SCAN_RESULT : { ...SCAN_RESULT, recognised: false, confidence: 'low', items: [], guesses: ['Mee goreng', 'Kuey teow goreng'] };
+    return json(200, { result, remaining: 20 - scanCalls.length });
   }
   const m = url.pathname.match(/^\/rest\/v1\/(\w+)$/);
   if (m) {
@@ -124,7 +143,8 @@ const waitFor = async (pred, ms = 10000) => {
 // Every app route pattern; any internal link must match one of these.
 const ROUTES = [
   /^\/$/, /^\/(welcome|login|register|forgot-password|reset-password|onboarding)$/,
-  /^\/(workout|exercises|progress|profile|recovery|journal|coach|comeback|report|achievements|timeline)$/,
+  /^\/(workout|exercises|progress|profile|recovery|journal|coach|comeback|report|achievements|timeline|nutrition)$/,
+  /^\/nutrition\/(setup|plan|week|scan)$/, /^\/progress\/body$/,
   /^\/live\/[\w-]+$/, /^\/workout\/[\w-]+$/, /^\/exercises\/[\w-]+$/, /^\/progress\/session\/[\w-]+$/, /^\/journal\/[\w-]+$/
 ];
 const linkProblems = new Set();
@@ -248,7 +268,8 @@ try {
   });
 
   await check('exercise library search and detail', async () => {
-    await page.getByRole('link', { name: 'Exercises' }).click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Workout' }).click();
+    await page.getByRole('link', { name: 'Exercises', exact: true }).click();
     await page.getByPlaceholder('Search exercises').fill('goblet');
     await page.getByRole('button', { name: /Goblet squat/ }).click();
     await page.getByRole('heading', { name: 'Goblet squat' }).waitFor();
@@ -513,8 +534,137 @@ try {
     await shot('23-timeline');
   });
 
+  await check('nutrition setup turns details into personal ranges', async () => {
+    await page.goto(APP);
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Nutrition' }).click();
+    await page.getByRole('heading', { name: 'Nutrition' }).waitFor();
+    await page.getByText('Build balanced meals').waitFor(); // no numbers before setup
+    await page.getByRole('link', { name: /Set your goal/ }).click();
+    await page.getByRole('radio', { name: /Maintain and perform/ }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByLabel('Height').fill('175');
+    await page.getByLabel('Weight').fill('165'); // lb, set earlier
+    await page.getByLabel('Year of birth').fill('1994');
+    await page.getByRole('radio', { name: 'Male', exact: true }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('radio', { name: /On my feet part of the day/ }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByText('Hide calorie numbers for me').waitFor();
+    await page.getByRole('button', { name: 'Show my targets' }).click();
+    await page.getByText("Today's energy").waitFor();
+    await page.getByText(/^\d,\d{3}–\d,\d{3} kcal$/).waitFor();
+    await page.getByRole('meter', { name: /Protein/ }).waitFor();
+    await waitFor(() => [...table('profiles').values()][0].nutrition_goal === 'maintain' && table('body_weights').size === 1, 15000);
+    const p = [...table('profiles').values()][0];
+    assert.equal(p.height_cm, 175);
+    assert.equal(p.activity, 'moderate');
+    assert.ok(Math.abs([...table('body_weights').values()][0].kg - 74.84) < 0.01, 'lb converted to kg');
+    await shot('27-nutrition-today');
+  });
+
+  await check('water and quick add log real food and sync', async () => {
+    await page.getByRole('button', { name: '250 ml' }).click();
+    await page.getByRole('button', { name: '250 ml' }).click();
+    await page.getByText('0.5', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Add to lunch' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Add to lunch' });
+    await sheet.getByRole('button', { name: 'Quick add' }).click();
+    await sheet.getByLabel('Name (optional)').fill('Chicken rice');
+    await sheet.getByLabel('Protein').fill('30');
+    await sheet.getByLabel('Carbs').fill('60');
+    await sheet.getByLabel('Fat').fill('10');
+    await sheet.getByText('(450 kcal)').waitFor();
+    await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByText('Chicken rice').waitFor();
+    await waitFor(() => table('food_entries').size === 1 && table('water_logs').size === 2, 15000);
+    const e = [...table('food_entries').values()][0];
+    assert.equal(e.kcal, 450);
+    assert.equal(e.meal, 'lunch');
+    assert.equal(e.source, 'quick');
+  });
+
+  await check('scan a meal: ranges and confidence, save as my meal', async () => {
+    await page.goto(`${APP}/nutrition/scan?meal=dinner`);
+    await page.getByText(/FORME doesn't keep it/).waitFor();
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4UaGBFTEMLQkAUtVaAV8W4QQAAAAASUVORK5CYII=', 'base64');
+    await page.locator('input[type=file][capture]').setInputFiles({ name: 'meal.png', mimeType: 'image/png', buffer: png });
+    await page.getByRole('heading', { name: 'Nasi lemak set' }).waitFor();
+    assert.equal(scanCalls.length, 1);
+    assert.equal(scanCalls[0].mediaType, 'image/jpeg', 'photo is re-encoded on the device');
+    assert.match(scanCalls[0].image, /^[A-Za-z0-9+/]+=*$/);
+    await page.getByText('580–860', { exact: false }).first().waitFor(); // total range, not a single exact number
+    await page.getByText('Medium confidence').first().waitFor();
+    await page.getByText('500–750 kcal', { exact: false }).waitFor();
+    await page.getByText('Add cucumber or a side of vegetables', { exact: false }).waitFor();
+    await shot('28-scan-result');
+    await page.getByRole('button', { name: 'Edit Fried egg' }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit item' });
+    await edit.getByLabel('Energy').fill('100');
+    await edit.getByRole('button', { name: 'Save changes' }).click();
+    await page.getByText('edited').waitFor();
+    await page.getByText('Save as my meal').click();
+    await page.getByRole('button', { name: 'Add to dinner' }).click();
+    await page.getByRole('heading', { name: 'Nutrition' }).waitFor();
+    await waitFor(() => table('food_entries').size === 2 && table('saved_meals').size === 1, 15000);
+    const scan = [...table('food_entries').values()].find((e) => e.source === 'scan');
+    assert.equal(scan.meal, 'dinner');
+    assert.equal(scan.kcal, 700);
+    assert.equal(scan.detail.items.length, 2);
+    assert.equal(scan.detail.items[0].low.kcal, 500, 'ranges are kept with the entry');
+    assert.equal([...table('saved_meals').values()][0].name, 'Nasi lemak set');
+  });
+
+  await check('a saved meal logs again in one tap, no scan', async () => {
+    await page.getByRole('button', { name: 'Add to breakfast' }).click();
+    const add = page.getByRole('dialog', { name: 'Add to breakfast' });
+    await add.getByRole('button', { name: 'My meals' }).click();
+    await add.getByRole('button', { name: /Nasi lemak set/ }).click();
+    await add.getByRole('button', { name: '½×', exact: true }).click();
+    await add.getByRole('button', { name: 'Add', exact: true }).click();
+    await waitFor(() => table('food_entries').size === 3, 15000);
+    const again = [...table('food_entries').values()].find((e) => e.source === 'meal');
+    assert.equal(again.kcal, 350);
+    assert.equal(again.meal, 'breakfast');
+    assert.equal(scanCalls.length, 1, 'no extra scan');
+  });
+
+  await check('an unclear photo offers guesses and manual entry, no made-up numbers', async () => {
+    scanRecognises = false;
+    await page.goto(`${APP}/nutrition/scan`);
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4UaGBFTEMLQkAUtVaAV8W4QQAAAAASUVORK5CYII=', 'base64');
+    await page.locator('input[type=file]:not([capture])').setInputFiles({ name: 'meal.png', mimeType: 'image/png', buffer: png });
+    await page.getByRole('heading', { name: 'Not sure about this one' }).waitFor();
+    await page.getByRole('button', { name: 'Mee goreng' }).waitFor();
+    await page.getByRole('button', { name: 'Add it myself' }).waitFor();
+    assert.equal(await page.getByText(/kcal/).count(), 0);
+    scanRecognises = true;
+  });
+
+  await check('body & goals logs weight once a day and explains targets with sources', async () => {
+    await page.goto(`${APP}/progress`);
+    await page.getByRole('link', { name: 'Body & goals' }).click();
+    await page.getByText('165 lb', { exact: false }).first().waitFor();
+    await page.getByRole('button', { name: 'Log weight' }).click();
+    const log = page.getByRole('dialog', { name: "Log today's weight" });
+    await log.getByLabel('Weight').fill('164');
+    await log.getByRole('button', { name: 'Save' }).click();
+    await waitFor(() => Math.abs([...table('body_weights').values()][0].kg - 74.39) < 0.01, 15000);
+    assert.equal(table('body_weights').size, 1, 'same day replaces');
+    await page.getByText('How your targets are worked out').click();
+    await page.getByRole('link', { name: /Mifflin-St Jeor/ }).waitFor();
+  });
+
+  await check('weekly nutrition report and meal plan use real logs', async () => {
+    await page.goto(`${APP}/nutrition/week`);
+    await page.getByText('1 of 7').waitFor();
+    await page.goto(`${APP}/nutrition/plan`);
+    await page.getByRole('heading', { name: 'Meal plan' }).waitFor();
+    await page.getByRole('list', { name: 'My meals' }).getByText('Nasi lemak set').waitFor();
+    await shot('29-meal-plan');
+  });
+
   await check('every screen: accessible, fits 320 px to tablet and landscape, links resolve', async () => {
-    const paths = ['/', '/workout', '/exercises', '/progress', '/profile', '/recovery', '/journal', '/coach', '/comeback', '/report', '/achievements', '/timeline'];
+    const paths = ['/', '/workout', '/exercises', '/nutrition', '/nutrition/setup', '/nutrition/plan', '/nutrition/week', '/nutrition/scan', '/progress/body', '/progress', '/profile', '/recovery', '/journal', '/coach', '/comeback', '/report', '/achievements', '/timeline'];
     await page.goto(`${APP}/workout`);
     paths.push(await page.locator('a[href^="/workout/"]').first().getAttribute('href'));
     paths.push('/exercises/goblet-squat');
@@ -555,6 +705,9 @@ try {
     assert.equal(doc.data.session_sets.length, 3);
     assert.equal(doc.data.journal_entries.length, 1);
     assert.equal(doc.data.recovery_checkins.length, 1);
+    assert.equal(doc.data.food_entries.length, 3);
+    assert.equal(doc.data.saved_meals.length, 1);
+    assert.equal(doc.data.body_weights.length, 1);
     assert.ok(doc.data.user_achievements.length >= 3);
     assert.ok(!('outbox' in doc.data) && !('meta' in doc.data), 'only user data, no internals');
   });

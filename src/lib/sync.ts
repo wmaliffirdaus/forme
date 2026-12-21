@@ -35,7 +35,7 @@ const EPOCH = '1970-01-01T00:00:00.000Z';
  * Re-downloaded rows are harmless: the merge keeps the newer version.
  */
 const OVERLAP_MS = 5 * 60_000;
-const NUMERIC_FIELDS = ['weight_kg'];
+const NUMERIC_FIELDS = ['weight_kg', 'kg', 'height_cm', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'servings'];
 
 function toUpload(entry: OutboxEntry): Record<string, unknown> {
   // synced_at belongs to the server; it sets it on every write.
