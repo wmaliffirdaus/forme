@@ -33,7 +33,7 @@ export default function Progress() {
 
   return (
     <div className="pb-8">
-      <PageTitle title="Progress" />
+      <PageTitle eyebrow={completed.length ? `${completed.length} workout${completed.length === 1 ? "" : "s"} logged` : "Your training over time"} title="Progress" />
       <div role="tablist" aria-label="Progress views" className="mx-6 mb-5 grid grid-cols-3 rounded-full border border-hair bg-surface p-1">
         {TABS.map((t) => (
           <button

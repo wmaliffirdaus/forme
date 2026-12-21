@@ -18,7 +18,7 @@ export function SyncBadge() {
   return (
     <Link
       to="/profile#sync"
-      className={`mt-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium ${s.failed ? 'border-alert/50 text-alert' : 'border-control text-muted'}`}
+      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium ${s.failed ? 'border-alert/50 text-alert' : 'border-control text-muted'}`}
     >
       <Icon name={s.online ? 'cloud' : 'offline'} size={15} />
       {label}

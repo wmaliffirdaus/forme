@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
-import { Button, Card, SectionLabel, Spinner } from '../components/ui';
+import { Button, Card, PageTitle, SectionLabel, Spinner } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { useActivePlan, useAllSets, useCheckins, useInProgressSession, useProfile, useSessions } from '../lib/hooks';
 import { recoveryAdvice } from '../domain/analytics';
@@ -68,18 +68,10 @@ export function Home() {
 
   return (
     <div>
-      <div className="pt-safe flex items-start justify-between px-6 pb-2 pt-6">
-        <div>
-          <p className="text-sm text-muted">{formatLongDate(now)}</p>
-          <h1 className="mt-1 text-[28px] font-semibold leading-tight">
-            {greeting(now)}, {profile.display_name || 'there'}
-          </h1>
-        </div>
-        <SyncBadge />
-      </div>
+      <PageTitle eyebrow={formatLongDate(now)} title={`${greeting(now)}, ${profile.display_name || 'there'}`} meta={<SyncBadge />} />
 
       {/* Week strip */}
-      <div className="mt-4 grid grid-cols-7 gap-1.5 px-6" aria-label="This week">
+      <div className="grid grid-cols-7 gap-1.5 px-6" aria-label="This week">
         {WEEK_ORDER.map((d, i) => {
           const date = addDays(monday, i);
           const isToday = d === today;

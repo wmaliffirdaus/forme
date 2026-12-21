@@ -55,7 +55,7 @@ export default function ProfileScreen() {
 
   return (
     <div className="pb-10">
-      <PageTitle title="Profile" />
+      <PageTitle eyebrow="Account, units and data" title="Profile" />
       <div className="px-6">
         <Card className="flex items-center gap-4 p-4">
           <span className="grid h-14 w-14 place-items-center rounded-full bg-raised font-display text-xl font-semibold text-lime">

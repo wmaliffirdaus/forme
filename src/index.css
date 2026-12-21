@@ -90,6 +90,11 @@
   padding-top: env(safe-area-inset-top);
 }
 
+/* Page headers: clear the status bar / notch, then leave comfortable room. */
+@utility pt-header {
+  padding-top: calc(env(safe-area-inset-top) + 2.25rem);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

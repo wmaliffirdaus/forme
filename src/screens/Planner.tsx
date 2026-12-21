@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
-import { Button, Card, Empty, Notice, PageTitle, SectionLabel, Sheet, Spinner } from '../components/ui';
+import { Button, Card, Empty, HeaderAction, Notice, PageTitle, SectionLabel, Sheet, Spinner } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { useActivePlan, useProfile } from '../lib/hooks';
 import { addWorkoutFromTemplate, createCustomProgram, scheduleWorkout } from '../lib/plan';
@@ -27,7 +27,7 @@ export default function Planner() {
   if (!program)
     return (
       <>
-        <PageTitle title="Workout" right={<Link to="/exercises" className="mb-1 flex h-10 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm"><Icon name="book" size={16} /> Exercises</Link>} />
+        <PageTitle title="Workout" right={<HeaderAction to="/exercises" icon="book" label="Exercises" />} />
         <Empty
           icon="calendar"
           title="No plan yet"
@@ -51,7 +51,7 @@ export default function Planner() {
       <PageTitle
         eyebrow={program.kind === 'comeback' ? `Gym Comeback · Week ${programWeek(program, new Date())} of ${program.total_weeks}` : program.name}
         title="Your week"
-        right={<Link to="/exercises" className="mb-1 flex h-10 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm"><Icon name="book" size={16} /> Exercises</Link>}
+        right={<HeaderAction to="/exercises" icon="book" label="Exercises" />}
       />
 
       {params.get('welcome') && (

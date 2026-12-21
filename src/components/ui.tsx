@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { Icon, type IconName } from './Icon';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -115,15 +115,62 @@ export function Header({ title, back, right, sub }: { title?: string; back?: boo
   );
 }
 
-export function PageTitle({ eyebrow, title, right }: { eyebrow?: string; title: string; right?: ReactNode }) {
+/**
+ * Large page header for the main tabs.
+ * - Clears the status bar / notch (safe area) plus comfortable breathing room.
+ * - Two rows: a small context line (with an optional status chip) and the title
+ *   with its action, vertically centred.
+ * - Once the title scrolls away, a slim blurred bar keeps the title and action
+ *   reachable at the top.
+ */
+export function PageTitle({ eyebrow, title, meta, right }: { eyebrow?: string; title: string; meta?: ReactNode; right?: ReactNode }) {
+  const sentinel = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setCompact(!e!.isIntersecting), { rootMargin: '-60px 0px 0px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
-    <div className="pt-safe flex items-end justify-between gap-4 px-6 pb-5 pt-6">
-      <div className="min-w-0">
-        {eyebrow && <p className="mb-1 text-sm text-muted">{eyebrow}</p>}
-        <h1 className="text-[30px] font-semibold leading-tight">{title}</h1>
+    <>
+      <div
+        aria-hidden={!compact}
+        inert={!compact}
+        className={`pt-safe fixed inset-x-0 top-0 z-20 mx-auto max-w-[520px] border-b bg-bg/85 backdrop-blur-xl transition-[opacity,border-color] duration-200 ${compact ? 'border-hair opacity-100' : 'pointer-events-none border-transparent opacity-0'}`}
+      >
+        <div className="flex h-[60px] items-center justify-between gap-3 px-6">
+          <p className="truncate font-display text-[17px] font-semibold tracking-[-0.01em]">{title}</p>
+          {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
+        </div>
       </div>
-      {right}
-    </div>
+      <header className="pt-header px-6 pb-6">
+        {(eyebrow || meta) && (
+          <div className="flex min-h-8 items-center justify-between gap-3">
+            {eyebrow ? <p className="truncate text-[13px] font-medium tracking-[0.01em] text-muted">{eyebrow}</p> : <span />}
+            {meta}
+          </div>
+        )}
+        <div className={`flex items-center justify-between gap-4 ${eyebrow || meta ? 'mt-1.5' : ''}`}>
+          <h1 className="min-w-0 font-display text-[32px] font-semibold leading-[1.12] tracking-[-0.025em]">{title}</h1>
+          {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
+        </div>
+        <div ref={sentinel} aria-hidden className="h-px" />
+      </header>
+    </>
+  );
+}
+
+/** A 44 px header action: lime for the main action, outlined for secondary ones. */
+export function HeaderAction({ to, icon, label, primary = false, iconOnly = false }: { to: string; icon: IconName; label: string; primary?: boolean; iconOnly?: boolean }) {
+  const base = 'inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition-colors active:scale-[0.97]';
+  const tone = primary ? 'bg-lime text-bg hover:bg-lime-hi' : 'border border-line bg-surface text-ink hover:bg-raised';
+  return (
+    <Link to={to} aria-label={iconOnly ? label : undefined} className={`${base} ${tone} ${iconOnly ? 'w-11' : 'pl-4 pr-5'}`}>
+      <Icon name={icon} size={19} />
+      {!iconOnly && label}
+    </Link>
   );
 }
 

@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
-import { Card, IconButton, PageTitle, SectionLabel, Spinner } from '../components/ui';
+import { Card, HeaderAction, IconButton, PageTitle, SectionLabel, Spinner } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { AddFoodSheet, MEAL_LABEL, PlateGuide, RangeBar, Ring, fmt, mealForNow } from '../components/nutrition';
 import { useProfile, useSessions } from '../lib/hooks';
@@ -40,10 +40,10 @@ export default function Nutrition() {
       <PageTitle
         eyebrow={isToday ? formatLongDate(parseLocalDate(day)) : 'Looking back'}
         title="Nutrition"
-        right={<Link to={`/nutrition/scan?meal=${mealForNow()}${isToday ? '' : `&day=${day}`}`} className="mb-1 flex h-11 items-center gap-2 rounded-full bg-lime px-4 text-sm font-semibold text-bg"><Icon name="camera" size={18} /> Scan</Link>}
+        right={<HeaderAction primary to={`/nutrition/scan?meal=${mealForNow()}${isToday ? '' : `&day=${day}`}`} icon="camera" label="Scan" />}
       />
 
-      <div className="mx-6 -mt-2 mb-4 flex items-center justify-between rounded-full border border-hair bg-surface px-1">
+      <div className="mx-6 mb-4 flex items-center justify-between rounded-full border border-hair bg-surface px-1">
         <IconButton icon="back" label="Previous day" onClick={() => setDay(localDate(addDays(parseLocalDate(day), -1)))} />
         <span className="text-sm font-medium">{isToday ? 'Today' : formatLongDate(parseLocalDate(day))}{trainingDay ? ' · training day' : ''}</span>
         <IconButton icon="next" label="Next day" disabled={isToday} onClick={() => setDay(localDate(addDays(parseLocalDate(day), 1)))} />

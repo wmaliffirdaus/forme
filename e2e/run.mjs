@@ -663,6 +663,33 @@ try {
     await shot('29-meal-plan');
   });
 
+  await check('tab headers clear the status bar, align, and keep 44 px actions', async () => {
+    for (const [path, name] of [['/', 'h1'], ['/workout', 'h1'], ['/nutrition', 'h1'], ['/progress', 'h1'], ['/profile', 'h1']]) {
+      await page.goto(`${APP}${path}`);
+      await settled(page, path);
+      const box = await page.locator(name).first().boundingBox();
+      assert.ok(box && box.y >= 56, `${path}: title sits clear of the top (y=${box?.y})`);
+    }
+    await page.goto(`${APP}/nutrition`);
+    await settled(page, 'nutrition');
+    const scan = page.getByRole('link', { name: 'Scan' }).last();
+    const sb = await scan.boundingBox();
+    assert.ok(sb && sb.height >= 44, 'Scan action is at least 44 px tall');
+    await shot('30-header-nutrition');
+    await page.mouse.wheel(0, 600);
+    await page.waitForTimeout(400);
+    const bars = page.locator('div[aria-hidden="false"].fixed');
+    await bars.first().waitFor();
+    assert.equal(await bars.first().getByText('Nutrition').count(), 1, 'compact bar shows the title after scrolling');
+    await shot('31-header-compact');
+    await page.goto(`${APP}/workout`);
+    await settled(page, 'workout');
+    await shot('32-header-workout');
+    await page.goto(APP);
+    await settled(page, 'home');
+    await shot('33-header-home');
+  });
+
   await check('every screen: accessible, fits 320 px to tablet and landscape, links resolve', async () => {
     const paths = ['/', '/workout', '/exercises', '/nutrition', '/nutrition/setup', '/nutrition/plan', '/nutrition/week', '/nutrition/scan', '/progress/body', '/progress', '/profile', '/recovery', '/journal', '/coach', '/comeback', '/report', '/achievements', '/timeline'];
     await page.goto(`${APP}/workout`);
