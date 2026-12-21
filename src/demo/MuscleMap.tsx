@@ -82,7 +82,7 @@ function Body({ view, use, paper, selected, onSelect }: {
   );
 }
 
-export function MuscleMap({ use, paper = '#151517', initial }: { use: MuscleUse; paper?: string; initial?: ViewName }) {
+export function MuscleMap({ use, paper = '#151517', initial, size = 'md' }: { use: MuscleUse; paper?: string; initial?: ViewName; size?: 'sm' | 'md' }) {
   const [view, setView] = useState<ViewName>(initial ?? bestView(use));
   const [selected, setSelected] = useState<Zone | null>(null);
   const role = (z: Zone) => (use.primary.includes(z) ? 'Main muscle' : use.secondary.includes(z) ? 'Helping muscle' : 'Not trained in this exercise');
@@ -105,7 +105,7 @@ export function MuscleMap({ use, paper = '#151517', initial }: { use: MuscleUse;
           ))}
         </div>
       </div>
-      <svg viewBox="26 4 148 490" className="mx-auto mt-3 block h-[min(62vh,440px)] w-auto max-w-full" role="img"
+      <svg viewBox="26 4 148 490" className={`mx-auto mt-3 block w-auto max-w-full ${size === 'sm' ? 'h-[min(46vh,320px)]' : 'h-[min(62vh,440px)]'}`} role="img"
         aria-label={`Muscle map, ${view.toLowerCase()} view. Main: ${use.primary.map((z) => ZONE_INFO[z].name).join(', ') || 'none'}. Helping: ${use.secondary.map((z) => ZONE_INFO[z].name).join(', ') || 'none'}.`}>
         <Body view={ANATOMY[view]} use={use} paper={paper} selected={selected} onSelect={setSelected} />
       </svg>

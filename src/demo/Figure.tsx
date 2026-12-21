@@ -192,7 +192,64 @@ export function Figure({ j, view, props, primary, secondary, box }: FigureProps)
   const handProps = (which: 'near' | 'far') => props.map((p, i) => {
     if (p.kind === 'dumbbell' && (p.hand === which || p.hand === 'both')) {
       const w = which === 'near' ? j.wrist : j.wristFar;
+      if (p.grip === 'neutral' && view === 'Side') {
+        // Handle seen lengthwise, at right angles to the forearm.
+        const el = which === 'near' ? j.elbow : j.elbowFar;
+        const d = dist(el, w) || 1;
+        const n: Vec = [-(w[1] - el[1]) / d, (w[0] - el[0]) / d];
+        const a = add(w, scale(n, 9)), b = add(w, scale(n, -9));
+        const plate = (c: Vec) => <rect x={f(c[0] - 3.5)} y={f(c[1] - 3.5)} width={7} height={7} rx={1.6} transform={`rotate(${f((Math.atan2(n[1], n[0]) * 180) / Math.PI)} ${f(c[0])} ${f(c[1])})`} />;
+        return <g key={i} fill={C.equipFill} stroke={C.equipLine} strokeWidth={1.1}><line x1={f(a[0])} y1={f(a[1])} x2={f(b[0])} y2={f(b[1])} strokeWidth={2.2} />{plate(a)}{plate(b)}</g>;
+      }
       return <g key={i}><circle cx={f(w[0])} cy={f(w[1])} r={6.6} fill={C.equipFill} stroke={C.equipLine} strokeWidth={1.1} /><circle cx={f(w[0])} cy={f(w[1])} r={2} fill={C.equipLine} /></g>;
+    }
+    return null;
+  });
+
+  const barbell = has('barbell') ? (() => {
+    if (view === 'Front') {
+      const c = lerpV(j.wrist, j.wristFar, 0.5);
+      return (
+        <g stroke={C.equipLine} strokeWidth={1.1} fill={C.equipFill}>
+          <line x1={f(c[0] - 105)} y1={f(c[1])} x2={f(c[0] + 105)} y2={f(c[1])} strokeWidth={2.2} />
+          <rect x={f(c[0] - 98)} y={f(c[1] - 22)} width={6} height={44} rx={1.5} />
+          <rect x={f(c[0] + 92)} y={f(c[1] - 22)} width={6} height={44} rx={1.5} />
+        </g>
+      );
+    }
+    // Side view: the near plate, outline only so the lifter stays visible behind it.
+    return (
+      <g stroke={C.equipLine} strokeWidth={1.1}>
+        <circle cx={f(j.wrist[0])} cy={f(j.wrist[1])} r={22.5} fill="none" strokeOpacity={0.7} />
+        <circle cx={f(j.wrist[0])} cy={f(j.wrist[1])} r={2.6} fill={C.equipFill} />
+      </g>
+    );
+  })() : null;
+
+  const rollers = props.map((p, i) => {
+    if (p.kind === 'roller') {
+      let c: Vec;
+      if (p.at === 'shoulder') c = add(j.shoulder, add(scale(dir(j.trunk), 11), scale(dir(j.trunk + 90), -3)));
+      else {
+        const d = dist(j.knee, j.ankle) || 1;
+        const u: Vec = [(j.ankle[0] - j.knee[0]) / d, (j.ankle[1] - j.knee[1]) / d];
+        c = add(lerpV(j.knee, j.ankle, 0.9), scale([u[1], -u[0]], (p.side ?? 1) * 9));
+      }
+      return (
+        <g key={i}>
+          {p.pivot ? <line x1={p.pivot[0]} y1={p.pivot[1]} x2={f(c[0])} y2={f(c[1])} stroke={C.frame} strokeWidth={2.4} strokeLinecap="round" /> : null}
+          <circle cx={f(c[0])} cy={f(c[1])} r={5.2} fill={C.equipFill} stroke={C.equipLine} strokeWidth={1.1} />
+        </g>
+      );
+    }
+    if (p.kind === 'kneePad') {
+      const c = add(lerpV(j.knee, j.ankle, 0.3), [0, 8.5]);
+      return (
+        <g key={i}>
+          <line x1={p.pivot[0]} y1={p.pivot[1]} x2={f(c[0])} y2={f(c[1])} stroke={C.frame} strokeWidth={2.4} strokeLinecap="round" />
+          <rect x={f(c[0] - 15)} y={f(c[1] - 2.5)} width={30} height={6} rx={2} fill={C.equipFill} stroke={C.equipLine} strokeWidth={1.1} />
+        </g>
+      );
     }
     return null;
   });
@@ -230,9 +287,21 @@ export function Figure({ j, view, props, primary, secondary, box }: FigureProps)
     return <g key={i}>{carriage}<path d={`M${plate.map((q) => `${f(q[0])} ${f(q[1])}`).join(' L')}Z`} fill={C.equipFill} stroke={C.equipLine} strokeWidth={1.1} /></g>;
   });
 
-  const cable = props.map((p, i) => p.kind === 'cable'
-    ? <line key={i} x1={p.from[0]} y1={p.from[1]} x2={f(j.wrist[0])} y2={f(j.wrist[1])} stroke={C.equipLine} strokeWidth={0.8} />
-    : null);
+  const cable = props.map((p, i) => {
+    if (p.kind !== 'cable') return null;
+    const ends: [Vec, Vec][] = [[p.from, p.to === 'ankle' ? j.ankle : j.wrist]];
+    if (p.hand === 'both' && view === 'Front') ends.push([[2 * j.hip[0] - p.from[0], p.from[1]], j.wristFar]);
+    return (
+      <g key={i}>
+        {ends.map(([a, b], k) => (
+          <g key={k}>
+            <line x1={f(a[0])} y1={f(a[1])} x2={f(b[0])} y2={f(b[1])} stroke={p.lever ? C.frame : C.equipLine} strokeWidth={p.lever ? 3 : 0.8} strokeLinecap="round" />
+            {p.lever ? <circle cx={f(b[0])} cy={f(b[1])} r={3.2} fill={C.equipFill} stroke={C.equipLine} strokeWidth={1.1} /> : null}
+          </g>
+        ))}
+      </g>
+    );
+  });
   const barProp = has('bar');
   const bar = barProp ? (view === 'Front'
     ? <line x1={f(j.wristFar[0] - 10)} y1={f(j.wristFar[1])} x2={f(j.wrist[0] + 10)} y2={f(j.wrist[1])} stroke={C.equipLine} strokeWidth={2.4} strokeLinecap="round" />
@@ -277,7 +346,7 @@ export function Figure({ j, view, props, primary, secondary, box }: FigureProps)
         {arm('near', sR, j.elbow, j.wrist, true)}
         {delts('near', sL, fwd)}{delts('near', sR, fwd)}
         {handProps('far')}{handProps('near')}
-        {goblet}{bar}{shapes(front)}
+        {cable}{rollers}{goblet}{bar}{barbell}{shapes(front)}
       </g>
     );
   }
@@ -306,7 +375,7 @@ export function Figure({ j, view, props, primary, secondary, box }: FigureProps)
       {shapes(front)}
       {arm('near', j.shoulder, j.elbow, j.wrist)}
       {delts('near', j.shoulder, fwd)}
-      {handProps('near')}{goblet}{bar}
+      {handProps('near')}{goblet}{bar}{rollers}{barbell}
     </g>
   );
 }

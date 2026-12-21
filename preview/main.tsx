@@ -72,7 +72,7 @@ function ExerciseSelect({ value, onChange }: { value: string; onChange(slug: str
 }
 
 function Preview() {
-  const [slug, setSlug] = useState('dumbbell-bench-press');
+  const [slug, setSlug] = useState(() => new URLSearchParams(location.search).get('ex') ?? 'dumbbell-bench-press');
   const ex = exerciseBySlug(slug);
   const demo = DEMOS.find((d) => d.slug === slug);
   return (

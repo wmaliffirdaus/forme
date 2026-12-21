@@ -3,6 +3,7 @@
 // see rig.ts for the angle convention.
 import type { Pose, Vec } from './rig';
 export type { Zone } from './muscles';
+import { MORE } from './more';
 
 
 export type Prop =
@@ -10,11 +11,17 @@ export type Prop =
   /** A static outline (bench, frame, pad) as an SVG path in world units. */
   | { kind: 'shape'; d: string; layer?: 'back' | 'front'; solid?: boolean }
   /** Dumbbell seen end-on (handle points at the viewer). */
-  | { kind: 'dumbbell'; hand: 'near' | 'far' | 'both' }
+  | { kind: 'dumbbell'; hand: 'near' | 'far' | 'both'; grip?: 'neutral' }
   /** One dumbbell held upright against the chest with both hands. */
   | { kind: 'goblet' }
   /** A cable from a fixed pulley to the hand. */
-  | { kind: 'cable'; from: Vec; hand: 'near' }
+  | { kind: 'cable'; from: Vec; hand?: 'near' | 'both'; to?: 'wrist' | 'ankle'; lever?: boolean }
+  /** A loaded barbell: end-on plate in the side view, full bar in the front view. */
+  | { kind: 'barbell' }
+  /** A foam roller pad on the shin / ankle or on top of the shoulders. */
+  | { kind: 'roller'; at: 'ankle' | 'shoulder'; side?: 1 | -1; pivot?: Vec }
+  /** The kneeling pad of an assisted pull-up machine, moving with the knees. */
+  | { kind: 'kneePad'; pivot: Vec }
   /** A straight bar held in the hands, seen end-on (side) or full width (front). */
   | { kind: 'bar'; width?: number }
   /** A foot plate under the soles, moving with the feet. */
@@ -23,7 +30,8 @@ export type Prop =
 export interface View {
   label: 'Side' | 'Front';
   /** [x, y, width, height]; the player keeps a 5:4 frame. */
-  box: [number, number, number, number];
+  /** [x, y, width, height]; computed from the movement when left out. */
+  box?: [number, number, number, number];
   start: Pose;
   end: Pose;
   props: Prop[];
@@ -53,7 +61,7 @@ export interface Demo {
 
 const STAND = -91; // hip joint height when standing tall (ankle 7 + shank 42 + thigh 42)
 
-export const DEMOS: Demo[] = [
+const BASE: Demo[] = [
   {
     slug: 'goblet-squat',
     tempo: { out: { label: 'Sit down between your heels', seconds: 2 }, hold: 0.4, back: { label: 'Drive up through the whole foot', seconds: 1.3 }, rest: 0.8 },
@@ -200,5 +208,7 @@ export const DEMOS: Demo[] = [
     ]
   }
 ];
+
+export const DEMOS: Demo[] = [...BASE, ...MORE];
 
 export const demoFor = (slug: string): Demo | undefined => DEMOS.find((d) => d.slug === slug);

@@ -252,9 +252,21 @@ try {
     await page.getByPlaceholder('Search exercises').fill('goblet');
     await page.getByRole('button', { name: /Goblet squat/ }).click();
     await page.getByRole('heading', { name: 'Goblet squat' }).waitFor();
-    await page.getByText('How to do it').waitFor();
+    await page.getByText('How to set up and move').waitFor();
+    // Muscle map: main muscles listed, tapping one names it.
+    await page.getByRole('img', { name: /Muscle map, front view\. Main: Quadriceps, Glutes/ }).waitFor();
+    await page.getByRole('button', { name: /^Glutes/ }).click();
+    await page.getByText('Gluteus maximus · Main muscle').waitFor();
+    await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Back', exact: true }).waitFor();
+    // Demonstration player: pause, jump to the finish position, replay.
+    const player = page.getByRole('img', { name: /Animated demonstration, side view/ });
+    await player.waitFor();
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
+    await page.getByRole('img', { name: /Finish position/ }).waitFor();
+    await page.getByRole('button', { name: 'Replay from the start' }).click();
+    await page.getByRole('button', { name: 'Pause' }).waitFor();
     await shot('06-exercise');
-    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Back', exact: true }).first().click();
   });
 
   let sessionUrl = '';
@@ -264,6 +276,15 @@ try {
     await page.waitForURL(/\/live\//);
     sessionUrl = page.url();
     await page.getByText('Set 1 of 2').waitFor(); // week 1 of a comeback plan: 2 sets
+    // The (i) button shows the demonstration, muscles and steps mid-workout.
+    await page.getByRole('button', { name: 'How to do this exercise' }).click();
+    const info = page.getByRole('dialog');
+    await info.getByRole('img', { name: /Animated demonstration/ }).waitFor();
+    await info.getByRole('img', { name: /Muscle map/ }).waitFor();
+    await info.getByRole('button', { name: 'Replay from the start' }).click();
+    await info.getByText('How to do it').waitFor();
+    await shot('07-live-info');
+    await info.getByRole('button', { name: 'Close' }).click();
     await page.getByRole('button', { name: 'Increase Weight' }).click();
     await page.getByRole('button', { name: 'Increase Weight' }).click();
     await page.getByRole('button', { name: 'Increase Weight' }).click();

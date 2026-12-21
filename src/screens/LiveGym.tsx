@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useAuth } from '../auth/AuthProvider';
@@ -16,6 +16,8 @@ import { EXERCISE_BY_ID } from '../data/exercises';
 import { formatClock, formatMinutes } from '../lib/dates';
 import { formatWeight, fromDisplay, stepWeight, toDisplay } from '../lib/units';
 import type { SessionSet, Units } from '../domain/types';
+
+const WorkoutInfo = lazy(() => import('../demo/WorkoutInfo'));
 
 const MAX_SETS = 20;
 
@@ -355,10 +357,9 @@ export default function LiveGym() {
       <Sheet open={sheet === 'info'} onClose={() => setSheet(null)} title={exercise?.name ?? 'Exercise'}>
         {exercise && (
           <div className="flex flex-col gap-5 text-[15px]">
-            <div>
-              <h3 className="mb-2 text-sm font-semibold text-muted">Key cues</h3>
-              <ul className="flex list-disc flex-col gap-1.5 pl-5">{exercise.cues.map((c) => <li key={c}>{c}</li>)}</ul>
-            </div>
+            <Suspense fallback={<Spinner label="Loading demonstration" />}>
+              <WorkoutInfo exercise={exercise} />
+            </Suspense>
             <Notice>Sharp or unusual pain means stop. Skip this exercise or swap it for an alternative; never train through pain.</Notice>
             <Link to={`/exercises/${exercise.slug}`} className="font-semibold text-lime">Full instructions</Link>
           </div>

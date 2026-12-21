@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { Figure } from './Figure';
 import { solveFront, solveSide, type Vec } from './rig';
-import type { Demo } from './specs';
+import type { Demo, View } from './specs';
 import { ZONE_INFO, musclesFor } from './muscles';
 
 const ease = (x: number) => 0.5 - Math.cos(Math.PI * x) / 2;
@@ -20,6 +20,33 @@ export function sample(demo: Demo, s: number): { t: number; phase: 'out' | 'hold
   x -= hold;
   if (x < back.seconds) return { t: 1 - ease(x / back.seconds), phase: 'back', dir: -1 };
   return { t: 0, phase: 'rest', dir: 0 };
+}
+
+/** The frame for a view: the whole movement and its equipment, with a margin. */
+export function frameFor(view: View): [number, number, number, number] {
+  if (view.box) return view.box;
+  const solve = view.label === 'Front' ? solveFront : solveSide;
+  const xs: number[] = [], ys: number[] = [];
+  const addP = (p: Vec, r = 0) => { xs.push(p[0] - r, p[0] + r); ys.push(p[1] - r, p[1] + r); };
+  for (let i = 0; i <= 10; i++) {
+    const q = solve(view.start, view.end, i / 10);
+    [q.hip, q.shoulder, q.elbow, q.wrist, q.elbowFar, q.wristFar, q.knee, q.ankle, q.kneeFar, q.ankleFar].forEach((p) => addP(p, 10));
+    addP(q.head, 14);
+    if (view.props.some((p) => p.kind === 'barbell')) addP(q.wrist, 24);
+    if (view.label === 'Front' && view.props.some((p) => p.kind === 'barbell')) { xs.push(q.hip[0] - 110, q.hip[0] + 110); }
+  }
+  for (const p of view.props) {
+    if (p.kind === 'shape') {
+      const nums = p.d.match(/[ML]\s*-?[\d.]+\s+-?[\d.]+/g) ?? [];
+      for (const n of nums) { const [a, b] = n.slice(1).trim().split(/\s+/).map(Number); addP([a!, b!], 3); }
+    }
+    if (p.kind === 'cable') { addP(p.from, 6); if (p.hand === 'both') addP([-p.from[0], p.from[1]], 6); }
+    if ((p.kind === 'roller' || p.kind === 'kneePad') && p.pivot) addP(p.pivot, 4);
+    if (p.kind === 'platform' && p.rail) { addP(p.rail[0], 4); addP(p.rail[1], 4); }
+  }
+  ys.push(6);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  return [x0 - 6, y0 - 6, x1 - x0 + 12, y1 - y0 + 12];
 }
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -89,7 +116,7 @@ export function ExerciseDemo({ demo, compact = false }: { demo: Demo; compact?: 
   // Trace offset sideways in the front view so it sits by the right hand / hip.
   const pathD = "M" + path.map((p) => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join(' L');
 
-  const [x, y, w, h] = view.box;
+  const [x, y, w, h] = frameFor(view);
   const W = Math.max(w, h * 1.25), H = W / 1.25;
   const vb = `${x - (W - w) / 2} ${y - (H - h) / 2} ${W} ${H}`;
 
@@ -154,7 +181,7 @@ export function ExerciseDemo({ demo, compact = false }: { demo: Demo; compact?: 
           <div className="ml-auto flex gap-1.5">
             <button type="button" onClick={() => goTo(0)} className="min-h-11 rounded-full bg-raised px-3.5 text-sm text-ink">Start</button>
             <button type="button" onClick={() => goTo(1)} className="min-h-11 rounded-full bg-raised px-3.5 text-sm text-ink">Finish</button>
-            <button type="button" onClick={() => setSpeed((s) => (s === 1 ? 0.5 : 1))} aria-label={`Speed ${speed === 1 ? 'normal' : 'half'}, tap to change`}
+            <button type="button" onClick={() => setSpeed((s) => (s === 1 ? 0.5 : 1))} aria-label={`${speed === 1 ? '1×' : '½×'} speed`}
               className="min-h-11 min-w-12 rounded-full bg-raised px-3 text-sm tabular-nums text-ink">{speed === 1 ? '1×' : '½×'}</button>
           </div>
         </div>

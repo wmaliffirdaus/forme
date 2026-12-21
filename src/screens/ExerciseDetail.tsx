@@ -8,6 +8,10 @@ import { useAllSets, useProfile, useSessions } from '../lib/hooks';
 import { bestSet, previousPerformance, summariseSets } from '../domain/history';
 import { formatDayMonth } from '../lib/dates';
 import { formatWeight } from '../lib/units';
+import { ExerciseDemo } from '../demo/ExerciseDemo';
+import { MuscleMap } from '../demo/MuscleMap';
+import { demoFor } from '../demo/specs';
+import { musclesFor } from '../demo/muscles';
 
 export default function ExerciseDetail() {
   const { slug = '' } = useParams();
@@ -28,6 +32,7 @@ export default function ExerciseDetail() {
   if (!exercise) return <Navigate to="/exercises" replace />;
   if (!profile || !mine) return <Spinner />;
   const units = profile.units;
+  const demo = demoFor(exercise.slug);
   const alternatives = exercise.alternatives.map((s) => EXERCISE_BY_SLUG.get(s)).filter((e) => !!e);
 
   return (
@@ -38,13 +43,38 @@ export default function ExerciseDetail() {
           {MUSCLE_LABEL[exercise.muscle]} · {EQUIPMENT_LABEL[exercise.equipment]}
         </p>
         <h1 className="mt-1 text-[30px] font-semibold leading-tight">{exercise.name}</h1>
-        <div className="mt-3 flex flex-wrap gap-2 text-xs">
-          {exercise.beginner && <span className="rounded-full bg-lime/15 px-3 py-1 font-semibold text-lime">Beginner friendly</span>}
-          {exercise.secondary.map((s) => (
-            <span key={s} className="rounded-full border border-control px-3 py-1 text-muted">{s}</span>
-          ))}
-        </div>
+        {exercise.beginner && (
+          <div className="mt-3 flex flex-wrap gap-2 text-xs">
+            <span className="rounded-full bg-lime/15 px-3 py-1 font-semibold text-lime">Beginner friendly</span>
+          </div>
+        )}
       </div>
+
+      <SectionLabel>Muscles worked</SectionLabel>
+      <div className="px-6">
+        <Card className="px-4 pb-5 pt-4">
+          <MuscleMap use={musclesFor(exercise.slug)} />
+        </Card>
+      </div>
+
+      {demo && (
+        <>
+          <SectionLabel>How it moves</SectionLabel>
+          <div className="px-6">
+            <ExerciseDemo demo={demo} compact />
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <Card className="p-4">
+                <p className="text-xs uppercase tracking-[0.12em] text-muted">Start</p>
+                <p className="mt-1 text-sm">{demo.positions.start}</p>
+              </Card>
+              <Card className="p-4">
+                <p className="text-xs uppercase tracking-[0.12em] text-lime">Finish</p>
+                <p className="mt-1 text-sm">{demo.positions.finish}</p>
+              </Card>
+            </div>
+          </div>
+        </>
+      )}
 
       <SectionLabel>Your history</SectionLabel>
       <div className="grid grid-cols-2 gap-3 px-6">
@@ -58,12 +88,15 @@ export default function ExerciseDetail() {
         </Card>
       </div>
 
-      <SectionLabel>How to do it</SectionLabel>
+      <SectionLabel>{demo ? 'How to set up and move' : 'How to do it'}</SectionLabel>
       <ol className="flex flex-col gap-3 px-6">
-        {exercise.steps.map((s, i) => (
-          <li key={s} className="flex gap-4">
+        {(demo ? demo.setup : exercise.steps.map((text) => ({ title: '', text }))).map((s, i) => (
+          <li key={s.text} className="flex gap-4">
             <span className="tnum grid h-7 w-7 shrink-0 place-items-center rounded-full bg-raised text-sm font-semibold">{i + 1}</span>
-            <span className="pt-0.5 text-[15px]">{s}</span>
+            <span className="pt-0.5 text-[15px]">
+              {s.title ? <span className="block font-semibold">{s.title}</span> : null}
+              <span className={s.title ? 'text-muted' : ''}>{s.text}</span>
+            </span>
           </li>
         ))}
       </ol>
