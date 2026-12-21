@@ -79,7 +79,7 @@ function Preview() {
     <main className="mx-auto max-w-[520px] px-5 pb-16 pt-8">
       <p className="text-xs font-medium uppercase tracking-[0.14em] text-lime">Design preview · v2</p>
       <h1 className="mt-2 text-[28px] font-semibold leading-tight">Muscle map and demonstrations</h1>
-      <p className="mt-2 text-sm text-muted">Muscle maps for all 40 exercises. Animated demonstrations for 5 samples, drawn in the same line-art style.</p>
+      <p className="mt-2 text-sm text-muted">Muscle maps for all 40 exercises. Every exercise has an animated demonstration drawn in the same line-art style.</p>
 
       <div className="mt-6"><ExerciseSelect value={slug} onChange={setSlug} /></div>
 
