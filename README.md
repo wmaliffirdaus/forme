@@ -42,6 +42,18 @@ You need Node 22.22+ and a Supabase project (the free plan is enough).
 
 **Deploy:** run `npm run build` and upload `dist/` to Netlify, Vercel or Cloudflare Pages. The security headers and the single-page-app fallback ship with the build (`public/_headers`, `public/_redirects`, `vercel.json`). HTTPS is required for installation and the service worker. If you use a Supabase custom domain, add it to `connect-src` in `security-headers.mjs` and run `npm run gen:headers`.
 
+## Deploy with only a phone
+
+No terminal needed: GitHub runs the Supabase commands, and Vercel builds the app.
+
+1. **Supabase** (supabase.com in your phone's browser): create a project and note its database password. Copy the **Project ID** (Project Settings → General), the **Project URL** and the **publishable key** (Project Settings → API). Create a **personal access token** (Account → Access Tokens).
+2. **GitHub secrets** (github.com in the browser → this repo → Settings → Secrets and variables → Actions → New repository secret): add `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_ID` and `SUPABASE_DB_PASSWORD`.
+3. **Run the setup:** Actions tab → *Supabase deploy* → *Run workflow*. When it shows a green tick, the database and the delete-account function are ready.
+4. **Vercel** (vercel.com, sign in with GitHub): Add New → Project → pick this repo → add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` → Deploy.
+5. **Supabase → Authentication → URL Configuration:** set Site URL to your Vercel address and add `<address>/reset-password` to Redirect URLs. Optionally add the address as the `ALLOWED_ORIGINS` secret in GitHub and run the workflow again.
+
+After that, every push redeploys the app, and changes under `supabase/` update the database.
+
 ## Scripts
 
 | Command | What it does |
