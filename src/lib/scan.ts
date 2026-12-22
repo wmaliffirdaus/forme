@@ -42,7 +42,7 @@ export async function preparePhoto(file: Blob): Promise<{ data: string; preview:
 
 export async function scanPhoto(data: string, hint: string): Promise<ScanResponse> {
   if (!supabase) return { ok: false, message: 'The app is not connected to a server.' };
-  if (!navigator.onLine) return { ok: false, message: "You're offline. Scanning needs internet, but you can add food from the list or My meals." };
+  if (!navigator.onLine) return { ok: false, message: "You're offline. Scanning needs internet. You can still use Quick add, Recent or My meals." };
   const { data: body, error } = await supabase.functions.invoke('scan-food', { body: { image: data, mediaType: 'image/jpeg', hint } });
   if (!error && body?.result) return { ok: true, result: body.result as ScanResult, remaining: Number(body.remaining ?? 0) };
   if (error instanceof FunctionsHttpError) {

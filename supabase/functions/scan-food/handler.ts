@@ -155,7 +155,7 @@ export function createHandler(deps: ScanDeps) {
     const used = await deps.countRecent(userId).catch(() => null);
     if (used === null) return reply(503, { error: 'Scanning is unavailable right now. Add the food yourself.' });
     if (used >= deps.dailyLimit) {
-      return reply(429, { error: `You've used today's ${deps.dailyLimit} scans. Add food from the list or My meals, and scanning comes back within 24 hours.`, remaining: 0 });
+      return reply(429, { error: `You have used your ${deps.dailyLimit} scans for the last 24 hours. You can still use Quick add, Recent or My meals.`, remaining: 0 });
     }
     const scanId = await deps.record(userId).catch(() => null);
     if (scanId === null) return reply(503, { error: 'Scanning is unavailable right now. Add the food yourself.' });

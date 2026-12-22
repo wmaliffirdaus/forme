@@ -70,8 +70,8 @@ export function waterTarget(sex: Sex | null | undefined, trainingDay: boolean): 
 export function targetsFor(p: Profile | null | undefined, weightKg: number | null, today: Date, trainingDay = false): Targets {
   const waterMl = waterTarget(p?.sex, trainingDay);
   if (!p) return { mode: 'plate', reason: 'Add your details to see energy and protein ranges.', waterMl };
-  if (p.nutrition_caution) return { mode: 'plate', reason: 'You told us a doctor or dietitian guides your eating, so we show balance, not numbers.', waterMl };
-  if (p.birth_year && ageOn(p.birth_year, today) < 18) return { mode: 'plate', reason: 'Under 18, growing bodies need enough food: we show balance, not calorie numbers.', waterMl };
+  if (p.nutrition_caution) return { mode: 'plate', reason: 'Calorie numbers are hidden, as you chose in setup.', waterMl };
+  if (p.birth_year && ageOn(p.birth_year, today) < 18) return { mode: 'plate', reason: 'You are under 18 and still growing, so FORME shows plate balance and hides calorie numbers.', waterMl };
   if (p.nutrition_goal === 'energy') return { mode: 'plate', reason: 'Numbers are hidden, as you chose.', waterMl };
   if (!p.nutrition_goal || !p.sex || !p.height_cm || !p.birth_year || !p.activity || !weightKg) {
     return { mode: 'plate', reason: 'Add your details to see energy and protein ranges.', waterMl };
@@ -130,7 +130,7 @@ export function balanceOf(n: Nutrients): Balance {
   if (p < 0.12) return { label: 'Light on protein', tip: 'Add eggs, chicken, fish, tofu, tempeh or yogurt to help your muscles recover.' };
   if (c < 0.25) return { label: 'Light on carbs', tip: 'Rice, noodles, bread, potatoes or fruit give you energy to train.' };
   if (f > 0.45) return { label: 'Rich in fat', tip: 'Fine now and then. Grilled, steamed or soup dishes are lighter options next time.' };
-  return { label: 'Well balanced', tip: 'Protein, carbs and fat in good proportion. Add vegetables or fruit if there were none.' };
+  return { label: 'Well balanced', tip: 'Protein, carbs and fat are in proportion. Add vegetables or fruit if there were none.' };
 }
 
 /** A 7-entry trailing average of logged weights, oldest first. */
@@ -192,7 +192,7 @@ export function weeklyReport(days: string[], entries: FoodEntry[], water: WaterL
     if (low.length >= 2) tip = `You ate well under your range on ${low.length} days. Training on too little food slows recovery, so add a snack such as a banana with peanut butter or a glass of milk.`;
     else if (lowP.length >= 2) tip = `Protein was below your range on ${lowP.length} days. Muscles recover on rest days too, so add eggs, yogurt, tofu or chicken to one more meal.`;
     else if (avgW !== null && avgW < t.waterMl * 0.75) tip = 'Water was a bit low. Keep a bottle with you and drink a glass with each meal.';
-    else tip = 'A steady week. Keep the same habits, and add a different vegetable or fruit to try something new.';
+    else tip = 'No changes needed this week. Try one vegetable or fruit you have not eaten lately.';
   }
   return {
     days: week, loggedDays: logged.length, avgKcal: avgKcal === null ? null : Math.round(avgKcal),

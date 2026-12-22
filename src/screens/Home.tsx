@@ -139,7 +139,7 @@ export function Home() {
               </span>
               <div>
                 <h2 className="text-[20px] font-semibold">{doneToday ? 'Done for today' : 'Rest day'}</h2>
-                <p className="text-sm text-muted">{doneToday ? 'Nice work. Recovery starts now.' : 'Recovery is part of training.'}</p>
+                <p className="text-sm text-muted">{doneToday ? 'You finished today\'s workout.' : 'No workout planned today.'}</p>
               </div>
             </div>
             {nextWorkout && (

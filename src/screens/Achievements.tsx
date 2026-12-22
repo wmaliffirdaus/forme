@@ -57,7 +57,7 @@ export default function Achievements() {
             </div>
             <span className="tnum text-sm font-semibold">{cDone ? 'Done' : `${c.current}/${c.target}`}</span>
           </div>
-          <p className="mt-3 text-xs text-muted">A fresh challenge starts every Monday. Missing one costs nothing.</p>
+          <p className="mt-3 text-xs text-muted">A new challenge starts every Monday. If you miss one, you lose nothing.</p>
         </section>
       </div>
 

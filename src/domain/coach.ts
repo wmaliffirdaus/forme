@@ -84,10 +84,10 @@ function recentPerformances(exerciseId: string, targetReps: number, sessions: Wo
 
 /** Muscles worth balancing, with a simple reason each. */
 const BALANCE: Partial<Record<Muscle, string>> = {
-  back: 'Pulling work balances pressing and supports posture.',
-  legs: 'Leg strength carries over to everything else, including daily life.',
-  glutes: 'Strong glutes protect your lower back and knees.',
-  chest: 'A pressing movement keeps your upper body balanced.'
+  back: 'Pulling exercises train your back, which pressing exercises do not.',
+  legs: 'Your legs hold some of the largest muscles in your body. You use them to climb stairs and lift things.',
+  glutes: 'Your glutes extend your hips when you squat, climb stairs and run.',
+  chest: 'Pressing exercises train your chest, shoulders and triceps.'
 };
 
 export function coachRecommendations(input: CoachInput): Recommendation[] {
@@ -103,7 +103,7 @@ export function coachRecommendations(input: CoachInput): Recommendation[] {
       id: 'start',
       kind: 'start',
       title: 'Start with one session',
-      body: 'Your first workout sets the baseline: choose weights that feel easy, and focus on smooth, controlled reps.',
+      body: 'In your first workout, choose weights that feel easy and control every rep. The coach uses what you log to suggest weights later.',
       why: 'The coach learns from what you log. After two sessions with an exercise it can tell when you are ready for a small step up.',
       action: { type: 'link', to: '/workout', label: 'See my plan' }
     });
@@ -117,7 +117,7 @@ export function coachRecommendations(input: CoachInput): Recommendation[] {
       kind: 'recovery',
       title: 'Take it easier for a few days',
       body: 'Your recent check-ins show high soreness or low energy. Keep weights as they are, drop a set if needed, or take an extra rest day.',
-      why: 'Strength is built during recovery, not during the workout. Pushing through fatigue raises injury risk and rarely speeds up progress. Pain is a signal to stop, not to push.',
+      why: 'Your muscles adapt between workouts. Training hard while tired raises injury risk and rarely speeds up progress. Stop if you feel pain.',
       action: { type: 'link', to: '/recovery', label: 'Open recovery' }
     });
   }
@@ -131,7 +131,7 @@ export function coachRecommendations(input: CoachInput): Recommendation[] {
       kind: 'return',
       title: 'Welcome back',
       body: `It has been ${daysAway} days since your last workout. For your next session, do 2 sets per exercise and use the same or slightly lighter weights.`,
-      why: 'After a break, muscles recover strength quickly but tendons and joints need a little time. An easy first session gets you back without the heavy soreness that makes the second one hard.'
+      why: 'After a break, muscles regain strength faster than tendons and joints. An easy first session also leaves you less sore for the second one.'
     });
   }
 
@@ -168,8 +168,8 @@ export function coachRecommendations(input: CoachInput): Recommendation[] {
         id: `consistency:${weekKey}`,
         kind: 'consistency',
         title: `Plan ${Math.max(2, Math.max(...counts))} days a week for now`,
-        body: `You trained ${counts[1]} and ${counts[0]} times in the last two weeks against ${planned} planned. A plan you can keep beats a perfect one. Move a workout to a rest day and build up later.`,
-        why: 'Consistency drives results far more than any single session. Matching the plan to your real week removes the feeling of falling behind.',
+        body: `You trained ${counts[1]} and ${counts[0]} times in the last two weeks against ${planned} planned. Change one workout to a rest day. You can add it back later.`,
+        why: 'Regular training matters more than any single session. A smaller plan is easier to complete every week.',
         action: { type: 'link', to: '/workout', label: 'Adjust my week' }
       });
     }
@@ -209,7 +209,7 @@ export function coachRecommendations(input: CoachInput): Recommendation[] {
             kind: 'alternative',
             title: `Swap ${ex.name.toLowerCase()}?`,
             body: `You skipped it in your last two ${w.name} sessions. ${alt.name} works the same muscles and may suit you better.`,
-            why: 'The best exercise is one you will actually do. Swapping keeps the muscle trained without forcing a movement that does not feel right.',
+            why: 'The new exercise trains the same muscles, so it can replace the one you skipped.',
             action: { type: 'swap', programExerciseId: pe.id, exerciseId: alt.id }
           });
         }
@@ -227,8 +227,8 @@ export function coachRecommendations(input: CoachInput): Recommendation[] {
             id: `progress:${pe.id}:${a.weightKg}`,
             kind: 'progress',
             title: `${ex.name}: try ${formatWeight(next, profile.units)}`,
-            body: `You completed every set of ${pe.reps} reps at ${formatWeight(a.weightKg, profile.units)} in your last two sessions. One small step up keeps progress steady. If your form slips, go back.`,
-            why: 'Progressive overload means adding a little load only once the current weight is mastered. Two good sessions in a row show you are ready.',
+            body: `You completed every set of ${pe.reps} reps at ${formatWeight(a.weightKg, profile.units)} in your last two sessions. Try one small step up. If your form slips, go back.`,
+            why: 'Add weight only after you can complete every rep at the current weight. You have now done that in two sessions in a row.',
             action: { type: 'set_weight', programExerciseId: pe.id, weightKg: next }
           });
         } else if (pe.reps < 20) {
@@ -238,7 +238,7 @@ export function coachRecommendations(input: CoachInput): Recommendation[] {
             kind: 'progress',
             title: `${ex.name}: aim for ${reps} reps`,
             body: `You hit ${pe.reps} reps on every set in your last two sessions. Add two reps per set next time.`,
-            why: 'For bodyweight exercises, more reps (with the same clean form) is the way to progress.',
+            why: 'In bodyweight exercises you progress by adding reps while keeping the same form.',
             action: { type: 'set_reps', programExerciseId: pe.id, reps }
           });
         }
@@ -250,7 +250,7 @@ export function coachRecommendations(input: CoachInput): Recommendation[] {
           kind: 'ease',
           title: `${ex.name}: go a little lighter`,
           body: `At ${formatWeight(a.weightKg, profile.units)} you have fallen well short of ${pe.reps} reps twice. Dropping to ${formatWeight(lighter, profile.units)} lets you complete the sets with good form.`,
-          why: 'Finishing your planned reps with control builds more strength than grinding out a few heavy, ragged ones.',
+          why: 'A lighter weight lets you finish your planned reps with control. You can go back up when every set is complete.',
           action: { type: 'set_weight', programExerciseId: pe.id, weightKg: lighter }
         });
       }

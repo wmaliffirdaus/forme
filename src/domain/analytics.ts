@@ -195,7 +195,7 @@ export function recoveryAdvice(c: Pick<RecoveryCheckin, 'energy' | 'soreness' | 
     return {
       level: 'rest',
       title: 'Recovery day',
-      body: 'Your body is asking for rest. A walk or gentle mobility is plenty today. If anything hurts sharply or in a joint, rest it and get it checked.'
+      body: 'Your check-in suggests a rest day. A walk or gentle stretching is enough today. If anything hurts sharply or in a joint, rest it and get it checked.'
     };
   }
   if (soreness === 3 || energy === 2 || (sleep != null && sleep < 360)) {

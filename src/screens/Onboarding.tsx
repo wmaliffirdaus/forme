@@ -150,7 +150,7 @@ export default function Onboarding() {
                 </Notice>
               ) : days.length > 0 ? (
                 <Notice>
-                  {days.length} {days.length === 1 ? 'day' : 'days'} a week. Rest days are part of the plan, not a missed workout.
+                  {days.length} {days.length === 1 ? 'day' : 'days'} a week. Rest days never count as missed workouts.
                 </Notice>
               ) : null}
             </div>
@@ -175,7 +175,7 @@ export default function Onboarding() {
         {step === 3 && (
           <>
             <h1 className="text-[28px] font-semibold leading-tight">Your starting point</h1>
-            <p className="mt-2 text-muted">Three quick questions so the first weeks feel manageable, not punishing.</p>
+            <p className="mt-2 text-muted">Three questions to set how many sets you do in the first weeks.</p>
             <div className="mt-6">
               <AssessmentForm value={shownAnswers} onChange={(v) => { setAnswers(v); setAnswersTouched(true); }} />
             </div>

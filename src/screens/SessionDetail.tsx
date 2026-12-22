@@ -71,7 +71,7 @@ export default function SessionDetail() {
             <span className="grid h-10 w-10 place-items-center rounded-full bg-lime text-bg"><Icon name="check" /></span>
             <div>
               <p className="font-semibold">Workout saved</p>
-              <p className="text-sm text-muted">Showing up is the hardest part. Well done.</p>
+              <p className="text-sm text-muted">It is now in your history and this week's total.</p>
             </div>
           </div>
         )}

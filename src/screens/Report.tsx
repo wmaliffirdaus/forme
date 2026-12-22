@@ -62,7 +62,7 @@ export default function Report() {
       <SectionLabel>Strength</SectionLabel>
       <div className="px-6">
         {report.improvements.length === 0 && report.firsts.length === 0 ? (
-          <p className="text-sm text-muted">{report.workouts ? 'Same weights as before this week. Steady is good.' : 'No workouts logged this week.'}</p>
+          <p className="text-sm text-muted">{report.workouts ? 'No weight increases this week.' : 'No workouts logged this week.'}</p>
         ) : (
           <ul className="overflow-hidden rounded-[20px] border border-hair bg-surface">
             {report.improvements.map((i, n) => (

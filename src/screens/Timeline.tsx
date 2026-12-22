@@ -41,9 +41,9 @@ export default function Timeline() {
 
   return (
     <div className="pb-10">
-      <Header back title="Your journey" />
+      <Header back title="Your timeline" />
       {events.length <= 1 ? (
-        <Empty icon="route" title="Your journey starts here" body="Workouts, records and milestones appear on this timeline as you train." />
+        <Empty icon="route" title="Nothing on your timeline yet" body="Workouts, records and milestones appear on this timeline as you train." />
       ) : (
         [...groups.entries()].map(([label, list]) => (
           <section key={label} className="px-6">

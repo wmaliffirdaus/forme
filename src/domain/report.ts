@@ -76,21 +76,21 @@ export function weeklyReport(
   const planned = data.workouts.filter((w) => w.weekday !== null && !w.deleted_at).length;
   const suggestions: string[] = [];
   if (week.length === 0) {
-    suggestions.push('Start next week with a single session. Any workout is a win, and the first one is the hardest.');
+    suggestions.push('Start next week with one workout. A short one counts.');
   } else if (planned && week.length < planned) {
     suggestions.push(`You trained ${week.length} of ${planned} planned days. Keep the same plan, or move a workout to a day that suits you better.`);
   } else if (planned) {
     suggestions.push('You completed your plan. Keep the same schedule next week; the coach will suggest small weight increases when you are ready.');
   }
   if (recovery.soreness != null && recovery.soreness >= 3.5) {
-    suggestions.push('Soreness was high this week. Keep weights the same next week and protect your sleep.');
+    suggestions.push('Soreness was high this week. Keep weights the same next week and aim for at least 7 hours of sleep a night.');
   } else if (recovery.energy != null && recovery.energy <= 2.5) {
-    suggestions.push('Energy was low this week. Shorter sessions with fewer sets are fine; consistency matters more than volume.');
+    suggestions.push('Energy was low this week. Do fewer sets if you need to, and keep your usual training days.');
   }
   if (recovery.sleepHours != null && recovery.sleepHours < 7) {
-    suggestions.push(`You averaged ${recovery.sleepHours} hours of sleep. Aiming for 7 or more helps recovery more than anything in the gym.`);
+    suggestions.push(`You averaged ${recovery.sleepHours} hours of sleep. Adults need at least 7 hours a night.`);
   }
-  if (recovery.days < 2) suggestions.push('Try a few 20-second recovery check-ins next week so the coach can tailor its advice.');
+  if (recovery.days < 2) suggestions.push('Try a few 20-second recovery check-ins next week so the coach can use them in its advice.');
   if (data.program?.kind === 'comeback') {
     const next = addDays(end, 1);
     const nextWeek = programWeek(data.program, next);

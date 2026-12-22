@@ -95,7 +95,7 @@ export default function Recovery() {
 
         <section aria-label="Today's check-in" className="rounded-[20px] border border-hair bg-surface p-5">
           <h2 className="text-lg font-semibold">{current ? "Today's check-in" : 'How are you feeling today?'}</h2>
-          <p className="mt-1 text-sm text-muted">Answer what you like; everything is optional.</p>
+          <p className="mt-1 text-sm text-muted">Every question is optional.</p>
           <div className="mt-5 flex flex-col gap-5">
             <Scale k="energy" value={energy} onChange={(v) => { setEnergy(v); setSaved(false); }} />
             <Scale k="soreness" value={soreness} onChange={(v) => { setSoreness(v); setSaved(false); }} />

@@ -156,7 +156,7 @@ export default function Nutrition() {
 }
 
 function energyLine(eaten: number, [lo, hi]: [number, number]): string {
-  if (eaten < 50) return 'Nothing logged yet. Breakfast is a good start.';
+  if (eaten < 50) return 'Nothing logged yet.';
   if (eaten < lo) return `About ${fmt(Math.round((lo - eaten) / 50) * 50)} kcal still to eat to reach your range.`;
   if (eaten <= hi) return 'You are in your range. Well fuelled.';
   return 'Above your range today. That is fine now and then, especially after hard training.';

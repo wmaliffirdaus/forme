@@ -27,7 +27,7 @@ export function JournalList() {
         <Empty
           icon="book"
           title="Your training journal"
-          body="Write a line after a session: how it felt, what worked, what to change. It helps you notice patterns."
+          body="Write a line after a workout about how it felt and what to change next time."
           action={<Link to="/journal/new" className="inline-flex h-12 items-center rounded-full bg-lime px-6 font-semibold text-bg">Write first entry</Link>}
         />
       ) : (

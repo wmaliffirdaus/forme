@@ -438,7 +438,7 @@ export default function LiveGym() {
         </div>
         {totalSets < plannedSets && (
           <p className="mt-4 text-sm text-muted">
-            {plannedSets - totalSets} planned sets not done. That's fine: a shorter session still counts.
+            {plannedSets - totalSets} planned sets not done. The workout still counts.
           </p>
         )}
         <label className="mt-5 block text-sm font-medium text-muted" htmlFor="notes">How did it feel? (optional)</label>

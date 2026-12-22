@@ -77,7 +77,7 @@ export default function NutritionPlan() {
 
       <SectionLabel>My meals</SectionLabel>
       {meals.length === 0 ? (
-        <div className="mx-6"><Empty icon="bowl" title="No saved meals yet" body="After you scan or add a meal you eat often, tap “Save as my meal”. Next time it's one tap." /></div>
+        <div className="mx-6"><Empty icon="bowl" title="No saved meals yet" body="When you scan a meal you eat often, tick &quot;Save as my meal&quot;. Next time you can log it without a scan." /></div>
       ) : (
         <ul className="mx-6 overflow-hidden rounded-[20px] border border-hair bg-surface" aria-label="My meals">
           {meals.map((m, i) => (

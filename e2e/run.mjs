@@ -525,7 +525,7 @@ try {
 
   await check('timeline lists the journey newest first', async () => {
     await page.goto(`${APP}/timeline`);
-    await page.getByRole('heading', { name: 'Your journey' }).waitFor();
+    await page.getByRole('heading', { name: 'Your timeline' }).waitFor();
     await page.getByText('Started the Gym Comeback').waitFor();
     await page.getByRole('link', { name: /First workout/ }).waitFor();
     await page.getByText('Personal record: Goblet squat').waitFor();

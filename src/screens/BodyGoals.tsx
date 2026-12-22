@@ -51,7 +51,7 @@ export default function BodyGoals() {
 
       <SectionLabel>Weight</SectionLabel>
       {weights.length === 0 ? (
-        <div className="mx-6"><Empty icon="chart" title="No weight logged yet" body="Weigh yourself in the morning, a few times a week. FORME shows the trend so day-to-day swings matter less." /></div>
+        <div className="mx-6"><Empty icon="chart" title="No weight logged yet" body="Weigh yourself in the morning, a few times a week. FORME shows an average, because weight changes from day to day." /></div>
       ) : (
         <Card className="mx-6 p-5">
           <div className="flex items-baseline justify-between">
@@ -107,8 +107,8 @@ export default function BodyGoals() {
         <summary className="cursor-pointer font-medium">How your targets are worked out</summary>
         <div className="mt-3 flex flex-col gap-2 leading-relaxed text-muted">
           <p>Resting energy comes from your weight, height, age and sex. It is multiplied by your activity level to estimate what you use in a day.</p>
-          <p>Build muscle adds about 250 kcal. Lose fat gently takes away up to 400 kcal (no more than 15%), and never goes below your resting energy. Ranges are shown because every formula is an estimate: your weight trend over 2–3 weeks is the best guide.</p>
-          <p>Protein is set per kg of body weight. Fat is 20–35% of energy, and carbohydrates fill the rest to fuel training. Water is about 80% of daily needs, since food provides the rest.</p>
+          <p>Build muscle adds about 250 kcal. Lose fat gently takes away up to 400 kcal (no more than 15%), and never goes below your resting energy. Every formula is an estimate, so FORME shows ranges. Check them against your weight trend over 2–3 weeks.</p>
+          <p>Protein is set per kg of body weight. Fat is 20–35% of energy, and carbohydrates fill the rest to fuel training. The water target covers drinks only, about 80% of your daily water. Food provides the rest.</p>
           <ul className="mt-1 flex flex-col gap-1.5">
             {SOURCES.map((s) => <li key={s.href}><a href={s.href} target="_blank" rel="noreferrer" className="text-lime underline-offset-2 hover:underline">{s.label}</a></li>)}
           </ul>

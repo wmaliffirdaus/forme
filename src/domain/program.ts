@@ -125,8 +125,8 @@ export function comebackPhases(program: Pick<Program, 'total_weeks' | 'assessmen
   const rebuildEnd = Math.max(ease + 1, 4);
   return [
     { index: 0, name: 'Return', weeks: [1, ease], focus: 'Two sets per exercise. Relearn the movements and find comfortable weights.', effort: 'Finish every set feeling you could do 3–4 more reps.' },
-    { index: 1, name: 'Rebuild', weeks: [ease + 1, rebuildEnd], focus: 'The full plan, at the same weights. Let your body adapt to the extra volume.', effort: 'Stop each set with 2–3 reps left in the tank.' },
-    { index: 2, name: 'Build', weeks: [rebuildEnd + 1, program.total_weeks], focus: 'Small weight increases when you complete every rep two sessions running. The coach suggests them; you decide.', effort: 'Hard but clean: 1–2 reps left, never at the cost of form.' }
+    { index: 1, name: 'Rebuild', weeks: [ease + 1, rebuildEnd], focus: 'The full plan, at the same weights. Let your body adapt to the extra volume.', effort: 'Stop each set when you could still do 2–3 more reps.' },
+    { index: 2, name: 'Build', weeks: [rebuildEnd + 1, program.total_weeks], focus: 'Small weight increases after you complete every rep in two sessions in a row. The coach suggests them and you decide.', effort: 'Stop each set when you could still do 1–2 more reps, or sooner if your form slips.' }
   ];
 }
 

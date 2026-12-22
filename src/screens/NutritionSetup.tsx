@@ -78,7 +78,7 @@ function SetupFlow({ userId, profile, weights }: { userId: string; profile: Prof
       title: 'About your body',
       body: (
         <div className="flex flex-col gap-4">
-          <p className="text-sm text-muted">Used only to work out your ranges. It stays in your account and you can change or delete it any time.</p>
+          <p className="text-sm text-muted">Used only to work out your ranges. It stays in your account and you can change it any time.</p>
           <NumberField label="Height" unit="cm" value={height} onChange={setHeight} error={hOk ? null : 'Enter 100–250 cm'} />
           <NumberField label="Weight" unit={units} value={weight} onChange={setWeight} error={wOk ? null : 'Check this weight'} step="0.1" />
           <NumberField label="Year of birth" value={year} onChange={setYear} error={yOk ? null : `Enter a year between ${thisYear - 100} and ${thisYear - 10}`} />
