@@ -49,6 +49,17 @@ export default function Progress() {
         ))}
       </div>
 
+      <div className="mb-3 px-6">
+        <Link to="/progress/goal" className="flex min-h-[72px] items-center gap-4 rounded-[20px] border border-hair bg-surface px-4 py-3 hover:bg-raised">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-raised text-lime"><Icon name="chart" size={20} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Goal projection</span>
+            <span className="block text-sm text-muted">Estimates for the next 12 weeks</span>
+          </span>
+          <Icon name="next" size={18} className="text-muted" />
+        </Link>
+      </div>
+
       <div className="mb-5 grid grid-cols-2 gap-3 px-6">
         <RowLink to="/progress/body" icon="chart" label="Body & goals" />
         <RowLink to="/journal" icon="book" label="Journal" />
@@ -79,10 +90,9 @@ export default function Progress() {
 
 function RowLink({ to, icon, label }: { to: string; icon: IconName; label: string }) {
   return (
-    <Link to={to} className="flex h-14 items-center gap-3 rounded-[14px] border border-hair bg-surface px-4 font-medium hover:bg-raised">
-      <Icon name={icon} size={20} className="text-lime" />
-      <span className="flex-1 truncate">{label}</span>
-      <Icon name="next" size={18} className="text-muted" />
+    <Link to={to} className="flex h-14 items-center gap-2.5 rounded-[14px] border border-hair bg-surface px-3.5 text-[15px] font-medium hover:bg-raised">
+      <Icon name={icon} size={20} className="shrink-0 text-lime" />
+      <span className="min-w-0 flex-1 leading-tight">{label}</span>
     </Link>
   );
 }

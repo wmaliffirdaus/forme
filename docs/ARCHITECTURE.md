@@ -50,6 +50,10 @@ Deletes are soft (`deleted_at`), so they sync like any other edit.
 - **Journal:** free text, energy 1–5, tags, and an optional link to a workout from the same day.
 - Consistency is shown as "weeks trained out of 8", never as a broken streak.
 
+## Goal projection
+
+`src/domain/projection.ts` holds the rules and `src/screens/Projection.tsx` renders them. It needs 4 workouts in 3 different weeks, always shows a range, and never predicts muscle gain or body shape. Rules and sources: `docs/superpowers/specs/2026-12-22-goal-projection-design.md`.
+
 ## Coach, comeback, reports and achievements (Phase 3)
 
 - All rules are pure functions in `src/domain/` (`coach.ts`, `report.ts`, `achievements.ts`, comeback parts of `program.ts`) with unit tests. Screens only render their output.

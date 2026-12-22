@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 // Chart styling follows the FORME tokens: one series in lime, recessive
 // hairline grid, muted axis text, values in text colours (never lime).
@@ -128,11 +128,52 @@ export function RankBars({ rows }: { rows: { label: string; value: number }[] })
         <li key={r.label} className="grid grid-cols-[84px_1fr] items-center gap-3 text-sm">
           <span className="truncate text-muted">{r.label}</span>
           <span className="flex items-center gap-2">
-            <span className="h-3 rounded-r-[4px] bg-lime" style={{ width: `${(r.value / max) * 100}%`, maxWidth: 'calc(100% - 32px)', minWidth: 4 }} />
+            <span className="h-3 rounded-r-[4px] bg-lime" style={{ width: `calc((100% - 32px) * ${r.value / max})`, minWidth: 4 }} />
             <span className="tnum text-xs text-ink">{r.value}</span>
           </span>
         </li>
       ))}
     </ul>
+  );
+}
+
+export interface ProjectionPoint {
+  /** Time in ms. */
+  t: number;
+  full: string;
+  value?: number;
+  range?: [number, number];
+}
+
+function ProjectionTooltip({ active, payload, format }: { active?: boolean; payload?: { payload: ProjectionPoint }[]; format(p: ProjectionPoint): string }) {
+  const d = payload?.[0]?.payload;
+  if (!active || !d) return null;
+  return (
+    <div className="rounded-[12px] border border-line bg-raised px-3 py-2 text-sm shadow-lg">
+      <p className="text-xs text-muted">{d.full}</p>
+      <p className="tnum font-semibold text-ink">{format(d)}</p>
+    </div>
+  );
+}
+
+/** Logged values as a solid line, then an estimated range as a shaded area. The timeline below it is its table view. */
+export function ProjectionChart({ data, today, format, label, height = 200 }: { data: ProjectionPoint[]; today: number; format(p: ProjectionPoint): string; label: string; height?: number }) {
+  const first = data[0]!.t;
+  const last = data[data.length - 1]!.t;
+  const day = (t: number) => (t === today ? 'Today' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
+  return (
+    <div style={{ height }} role="img" aria-label={label}>
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={data} margin={{ top: 10, right: 18, bottom: 0, left: -12 }}>
+          <CartesianGrid vertical={false} stroke={GRID} strokeWidth={1} />
+          <XAxis dataKey="t" type="number" domain={[first, last]} ticks={[first, today, last]} tickFormatter={day} interval="preserveStartEnd" {...axis} />
+          <YAxis {...axis} width={44} domain={[(min: number) => Math.max(0, Math.floor(min * 0.95)), (max: number) => Math.ceil(max * 1.03)]} allowDecimals={false} />
+          <Tooltip cursor={{ stroke: MUTED, strokeWidth: 1 }} content={<ProjectionTooltip format={format} />} />
+          <ReferenceLine x={today} stroke={MUTED} strokeDasharray="3 4" />
+          <Area dataKey="range" type="monotone" stroke={LIME} strokeOpacity={0.7} strokeDasharray="4 4" fill={LIME} fillOpacity={0.18} isAnimationActive={false} activeDot={false} />
+          <Line dataKey="value" stroke={LIME} strokeWidth={2} dot={{ r: 4, fill: LIME, stroke: SURFACE, strokeWidth: 2 }} activeDot={{ r: 6, fill: LIME, stroke: SURFACE, strokeWidth: 2 }} isAnimationActive={false} />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
   );
 }

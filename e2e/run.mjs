@@ -111,7 +111,8 @@ async function mock(route) {
 // ---------------------------------------------------------------- helpers
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
-await context.route(`${MOCK}/**`, mock);
+let firstDeviceOffline = false;
+await context.route(`${MOCK}/**`, (r) => (firstDeviceOffline ? r.abort('internetdisconnected') : mock(r)));
 const page = await context.newPage();
 const errors = [];
 await context.addInitScript(() => {
@@ -144,7 +145,7 @@ const waitFor = async (pred, ms = 10000) => {
 const ROUTES = [
   /^\/$/, /^\/(welcome|login|register|forgot-password|reset-password|onboarding)$/,
   /^\/(workout|exercises|progress|profile|recovery|journal|coach|comeback|report|achievements|timeline|nutrition)$/,
-  /^\/nutrition\/(setup|plan|week|scan)$/, /^\/progress\/body$/,
+  /^\/nutrition\/(setup|plan|week|scan)$/, /^\/progress\/(body|goal)$/,
   /^\/live\/[\w-]+$/, /^\/workout\/[\w-]+$/, /^\/exercises\/[\w-]+$/, /^\/progress\/session\/[\w-]+$/, /^\/journal\/[\w-]+$/
 ];
 const linkProblems = new Set();
@@ -663,6 +664,85 @@ try {
     await shot('29-meal-plan');
   });
 
+  await check('goal projection waits for enough data, and saves a goal', async () => {
+    await page.goto(`${APP}/progress`);
+    await page.getByRole('link', { name: /Goal projection/ }).click();
+    await page.getByRole('button', { name: 'Strength', exact: true }).click();
+    await page.getByText('Your projection needs more workouts').waitFor();
+    await page.getByText('2 of 4', { exact: true }).waitFor();
+    assert.equal(await page.getByText('Estimate', { exact: true }).count(), 0, 'no estimate without a pattern');
+    await page.getByRole('button', { name: 'Muscle', exact: true }).click();
+    await page.getByRole('button', { name: 'Set as my goal' }).click();
+    await page.getByText('This is your goal').waitFor();
+    await waitFor(() => [...table('profiles').values()][0].goals[0] === 'Build muscle', 15000);
+    await shot('34-projection-waiting');
+  });
+
+  await check('goal projection shows ranges from six weeks of real logs', async () => {
+    // A separate device with a longer history; the server rows are restored afterwards.
+    firstDeviceOffline = true; // the first device must not download these rows
+    const before = new Map([...store].map(([k, v]) => [k, new Map(v)]));
+    const old = [...table('session_sets').values()][0];
+    const program = [...table('programs').values()][0];
+    const squat = old.exercise_id;
+    table('workout_sessions').clear();
+    table('session_sets').clear();
+    const bench = '32563aa6-2a4a-4322-a717-084cea2f3475';
+    [40, 37, 33, 30, 26, 23, 19, 16, 12, 9, 5, 2].forEach((ago, k) => {
+      const at = new Date(Date.now() - ago * 86400000).toISOString();
+      const row = { user_id: USER_ID, created_at: at, updated_at: at, deleted_at: null };
+      const sid = `00000000-0000-4000-8000-0000000000${String(k + 10)}`;
+      clock += 1;
+      table('workout_sessions').set(sid, { ...row, id: sid, program_id: program.id, program_workout_id: null, name: 'Full Body', status: 'completed', started_at: at, ended_at: at, duration_seconds: 2400, notes: null, synced_at: new Date(clock).toISOString() });
+      [[squat, 14 + k * 0.5], [bench, 20 + k * 0.5]].forEach(([ex, kg], e) => [1, 2, 3].forEach((n) => {
+        const id = `00000000-0000-4000-8000-${String(100000 + k * 100 + e * 10 + n).padStart(12, '0')}`;
+        clock += 1;
+        table('session_sets').set(id, { ...row, id, session_id: sid, exercise_id: ex, exercise_position: e, set_number: n, weight_kg: kg, reps: 8, completed_at: at, synced_at: new Date(clock).toISOString() });
+      }));
+    });
+    const other = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await other.route(`${MOCK}/**`, mock);
+    const p = await other.newPage();
+    p.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+    p.on('console', (m) => m.type() === 'error' && errors.push(`projection: ${m.text()}`));
+    await p.goto(`${APP}/login`);
+    await p.getByLabel('Email').fill('e2e@example.com');
+    await p.getByLabel('Password').fill('correct-horse-battery');
+    await p.getByRole('button', { name: 'Sign in' }).click();
+    await p.getByRole('heading', { name: /Sam/ }).waitFor();
+    for (const goal of ['strength', 'muscle', 'fitness']) {
+      await p.goto(`${APP}/progress/goal?goal=${goal}`);
+      await p.getByText('Possible outcomes in 12 weeks').waitFor();
+      await p.getByText('Same habits').waitFor();
+      await p.getByText(/estimates, not guaranteed results/).waitFor();
+      assert.equal(await p.getByRole('list', { name: 'Estimated timeline' }).getByRole('listitem').count(), 4);
+      if (goal === 'strength') {
+        await p.getByText('Estimate', { exact: true }).waitFor();
+        await p.getByRole('button', { name: 'Goblet squat' }).click();
+        await p.getByRole('img', { name: /^Goblet squat: now .* estimated .* in 12 weeks$/ }).waitFor();
+      }
+      await p.getByText('How this is worked out').click();
+      await settled(p, goal);
+      await auditPage(p, `projection ${goal}`);
+      await p.getByText('How this is worked out').click();
+      await p.setViewportSize({ width: 390, height: await p.evaluate(() => document.documentElement.scrollHeight) });
+      await p.waitForTimeout(300);
+      await p.screenshot({ path: `${OUT}35-projection-${goal}.png` });
+      await p.setViewportSize({ width: 320, height: 568 });
+      await p.waitForTimeout(500); // the chart follows the new width
+      const wide = await p.evaluate(() => {
+        const w = document.documentElement.clientWidth;
+        const over = document.documentElement.scrollWidth - w;
+        return over <= 1 ? '' : `${over}px: ` + [...document.querySelectorAll('main *, #root *')].filter((e) => e.getBoundingClientRect().right > w + 1).slice(0, 6).map((e) => `${e.tagName}.${String(e.getAttribute('class')).slice(0, 50)}`).join(' | ');
+      });
+      assert.equal(wide, '', `projection ${goal} fits 320px`);
+      await p.setViewportSize({ width: 390, height: 844 });
+    }
+    await other.close();
+    for (const k of [...store.keys()]) store.set(k, before.get(k) ?? new Map());
+    firstDeviceOffline = false;
+  });
+
   await check('tab headers clear the status bar, align, and keep 44 px actions', async () => {
     for (const [path, name] of [['/', 'h1'], ['/workout', 'h1'], ['/nutrition', 'h1'], ['/progress', 'h1'], ['/profile', 'h1']]) {
       await page.goto(`${APP}${path}`);
@@ -691,7 +771,7 @@ try {
   });
 
   await check('every screen: accessible, fits 320 px to tablet and landscape, links resolve', async () => {
-    const paths = ['/', '/workout', '/exercises', '/nutrition', '/nutrition/setup', '/nutrition/plan', '/nutrition/week', '/nutrition/scan', '/progress/body', '/progress', '/profile', '/recovery', '/journal', '/coach', '/comeback', '/report', '/achievements', '/timeline'];
+    const paths = ['/', '/workout', '/exercises', '/nutrition', '/nutrition/setup', '/nutrition/plan', '/nutrition/week', '/nutrition/scan', '/progress/body', '/progress/goal', '/progress', '/profile', '/recovery', '/journal', '/coach', '/comeback', '/report', '/achievements', '/timeline'];
     await page.goto(`${APP}/workout`);
     paths.push(await page.locator('a[href^="/workout/"]').first().getAttribute('href'));
     paths.push('/exercises/goblet-squat');
