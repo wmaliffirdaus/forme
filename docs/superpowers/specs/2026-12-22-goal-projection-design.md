@@ -19,3 +19,11 @@
 - Nutrition numbers follow the existing safety rules (hidden under 18, or when the user chose to hide them).
 
 The goal is stored in the existing `profiles.goals[0]`. No database change.
+
+## Update: fitness directions and 3D figures (approved from a prototype, 22 Dec 2026)
+
+- Directions: Balanced, Lean, Athletic, Muscular, Bulky, or the user's own goal. Each has one 3D figure (own goal uses Balanced), a muscle focus, and three logged habits.
+- Figures are visual inspiration. They do not change with progress, and FORME still does not predict body shape or muscle gain.
+- Under-18s and people who follow a doctor's food advice see one neutral figure and general food guidance.
+- Without WebGL 2, the screen shows labelled pictures instead.
+- The earlier strength, muscle and fitness screen is now "Full projection", one tap deeper.

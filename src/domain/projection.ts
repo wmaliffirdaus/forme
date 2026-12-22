@@ -2,7 +2,8 @@ import { EXERCISE_BY_ID } from '../data/exercises';
 import { addDays, daysBetween, localDate, startOfWeek } from '../lib/dates';
 import { exerciseHistory, loggedExercises, setsPerMuscle } from './analytics';
 import { totalsOf, type Range, type Targets } from './nutrition';
-import type { Experience, FoodEntry, Muscle, ProtectArea, RecoveryCheckin, SessionSet, WorkoutSession } from './types';
+import type { Experience, FoodEntry, Muscle, ProtectArea, RecoveryCheckin, SessionSet, Units, WorkoutSession } from './types';
+import { toDisplay } from '../lib/units';
 
 // Goal projection: estimates from the user's own logs, always as a range.
 // Nothing is shown until there is a real pattern, and muscle gain and body
@@ -88,6 +89,17 @@ export interface Projection {
   sets: CountProjection;
   workouts: CountProjection;
 }
+
+/** Rounds to whole units (halves for light weights), so a range never looks more exact than it is. */
+export function roundKg(kg: number, units: Units): number {
+  const v = toDisplay(kg, units);
+  return v < 30 ? Math.round(v * 2) / 2 : Math.round(v);
+}
+export function kgRange(o: { low: number; high: number }, units: Units): string {
+  const [a, b] = [roundKg(o.low, units), roundKg(o.high, units)];
+  return a === b ? `About ${a} ${units}` : `${a}–${b} ${units}`;
+}
+export const countRange = (o: Outcome) => (o.low === o.high ? String(o.low) : `${o.low}–${o.high}`);
 
 const completedOf = (sessions: WorkoutSession[], today: Date) =>
   sessions.filter((s) => s.status === 'completed' && !s.deleted_at && new Date(s.started_at) < addDays(new Date(today.getFullYear(), today.getMonth(), today.getDate()), 1));

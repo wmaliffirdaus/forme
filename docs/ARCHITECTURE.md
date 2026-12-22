@@ -52,6 +52,8 @@ Deletes are soft (`deleted_at`), so they sync like any other edit.
 
 ## Goal projection
 
+`/progress/goal` is the direction screen: choose a fitness direction, see it as a 3D figure, and follow the logged habits it depends on. Rules are in `src/domain/direction.ts`; the figure is in `src/figure/` (see `docs/FIGURES.md`). The choice is stored in `profiles.goals` as `[direction]`, or `[own words, what to track]`. The viewer and figures (about 0.4 MB) are not precached: they download when the screen first opens and are then kept in the `figures` cache. `/progress/goal/estimate` is the full projection described below.
+
 `src/domain/projection.ts` holds the rules and `src/screens/Projection.tsx` renders them. It needs 4 workouts in 3 different weeks, always shows a range, and never predicts muscle gain or body shape. Rules and sources: `docs/superpowers/specs/2026-12-22-goal-projection-design.md`.
 
 ## Coach, comeback, reports and achievements (Phase 3)

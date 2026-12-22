@@ -46,6 +46,14 @@ export default defineConfig(({ mode }) => ({
         // App shell only. Supabase requests are never cached by the service
         // worker: offline data comes from IndexedDB, not from stale HTTP.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // The 3D viewer and figures (about 0.4 MB) download when the direction
+        // screen first opens, then stay on the device for offline use.
+        globIgnores: ['**/viewer-*.js'],
+        runtimeCaching: [{
+          urlPattern: /\/assets\/(viewer-[^/]+\.js|[^/]+\.(bin|webp))$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'figures', expiration: { maxEntries: 16 }, cacheableResponse: { statuses: [200] } }
+        }],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/auth\//]
       }

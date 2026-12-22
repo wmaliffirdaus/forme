@@ -25,6 +25,7 @@ const NutritionSetup = lazy(() => import('./screens/NutritionSetup'));
 const NutritionPlan = lazy(() => import('./screens/NutritionPlan'));
 const NutritionWeek = lazy(() => import('./screens/NutritionWeek'));
 const BodyGoals = lazy(() => import('./screens/BodyGoals'));
+const Direction = lazy(() => import('./screens/Direction'));
 const Projection = lazy(() => import('./screens/Projection'));
 const Progress = lazy(() => import('./screens/Progress'));
 const SessionDetail = lazy(() => import('./screens/SessionDetail'));
@@ -118,7 +119,8 @@ export default function App() {
               <Route path="/nutrition/plan" element={<RequireReady key="nutrition-plan"><NutritionPlan /></RequireReady>} />
               <Route path="/nutrition/week" element={<RequireReady key="nutrition-week"><NutritionWeek /></RequireReady>} />
               <Route path="/progress/body" element={<RequireReady key="body"><BodyGoals /></RequireReady>} />
-              <Route path="/progress/goal" element={<RequireReady key="goal"><Projection /></RequireReady>} />
+              <Route path="/progress/goal" element={<RequireReady key="goal"><Direction /></RequireReady>} />
+              <Route path="/progress/goal/estimate" element={<RequireReady key="goal-estimate"><Projection /></RequireReady>} />
               <Route path="/recovery" element={<RequireReady key="recovery"><Recovery /></RequireReady>} />
               <Route path="/journal" element={<RequireReady key="journal"><JournalList /></RequireReady>} />
               <Route path="/journal/:entryId" element={<RequireReady key="journal-entry"><JournalEditor /></RequireReady>} />

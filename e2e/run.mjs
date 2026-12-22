@@ -145,7 +145,7 @@ const waitFor = async (pred, ms = 10000) => {
 const ROUTES = [
   /^\/$/, /^\/(welcome|login|register|forgot-password|reset-password|onboarding)$/,
   /^\/(workout|exercises|progress|profile|recovery|journal|coach|comeback|report|achievements|timeline|nutrition)$/,
-  /^\/nutrition\/(setup|plan|week|scan)$/, /^\/progress\/(body|goal)$/,
+  /^\/nutrition\/(setup|plan|week|scan)$/, /^\/progress\/(body|goal|goal\/estimate)$/,
   /^\/live\/[\w-]+$/, /^\/workout\/[\w-]+$/, /^\/exercises\/[\w-]+$/, /^\/progress\/session\/[\w-]+$/, /^\/journal\/[\w-]+$/
 ];
 const linkProblems = new Set();
@@ -667,15 +667,97 @@ try {
   await check('goal projection waits for enough data, and saves a goal', async () => {
     await page.goto(`${APP}/progress`);
     await page.getByRole('link', { name: /Goal projection/ }).click();
-    await page.getByRole('button', { name: 'Strength', exact: true }).click();
+    await page.getByRole('heading', { name: 'Your direction' }).waitFor();
     await page.getByText('Your projection needs more workouts').waitFor();
     await page.getByText('2 of 4', { exact: true }).waitFor();
     assert.equal(await page.getByText('Estimate', { exact: true }).count(), 0, 'no estimate without a pattern');
-    await page.getByRole('button', { name: 'Muscle', exact: true }).click();
-    await page.getByRole('button', { name: 'Set as my goal' }).click();
-    await page.getByText('This is your goal').waitFor();
-    await waitFor(() => [...table('profiles').values()][0].goals[0] === 'Build muscle', 15000);
+    await page.getByRole('link', { name: 'See the full projection' }).click();
+    await page.getByRole('button', { name: 'Strength', exact: true }).click();
+    await page.getByText('Same weighted exercise').waitFor();
+    await page.getByRole('link', { name: 'Back' }).or(page.getByRole('button', { name: 'Back' })).first().click();
+    // The user's own goal, then a direction.
+    await page.getByRole('button', { name: 'My own goal' }).click();
+    assert.equal(await page.getByRole('button', { name: 'Save my goal' }).isDisabled(), true, 'an empty goal cannot be saved');
+    await page.getByLabel('Your goal').fill('First pull-up');
+    await page.getByRole('button', { name: 'Strength', exact: true }).click();
+    await page.getByRole('button', { name: 'Save my goal' }).click();
+    await page.getByText('This is your direction').waitFor();
+    await waitFor(() => JSON.stringify([...table('profiles').values()][0].goals) === '["First pull-up","Build strength"]', 15000);
+    await page.getByRole('button', { name: 'Muscular' }).click();
+    await page.getByRole('button', { name: 'Choose muscular' }).click();
+    await page.getByText('This is your direction').waitFor();
+    await waitFor(() => JSON.stringify([...table('profiles').values()][0].goals) === '["Muscular"]', 15000);
+    await page.goto(`${APP}/progress`);
+    await page.getByText('Your direction: Muscular').waitFor();
+    await page.goto(`${APP}/progress/goal`);
+    await page.getByText('Drag to turn').waitFor();
+    await page.waitForTimeout(1200);
     await shot('34-projection-waiting');
+  });
+
+  await check('3D figure turns, zooms, changes shape, lights muscles and works offline', async () => {
+    const figure = page.getByRole('img', { name: /^3D figure/ });
+    // What is on screen, so a figure that ignores input fails.
+    const look = async () => { await page.waitForTimeout(1500); return (await figure.screenshot()).toString('base64'); };
+    const cdp = await context.newCDPSession(page);
+    const box = await figure.boundingBox();
+    const touch = async (...paths) => {
+      const pts = (k) => paths.map(([x0, y0, x1, y1], id) => ({ id, x: box.x + x0 + ((x1 - x0) * k) / 8, y: box.y + y0 + ((y1 - y0) * k) / 8 }));
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(0) });
+      for (let k = 1; k <= 8; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(k) });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const seen = [await look()];
+    const changed = async (what) => { const now = await look(); assert.ok(!seen.includes(now), `${what} changes the figure`); seen.push(now); };
+    await touch([100, 250, 220, 250]);
+    await changed('dragging');
+    await touch([150, 250, 100, 250], [200, 250, 250, 250]);
+    await changed('pinching');
+    await touch([150, 400, 150, 150]);
+    assert.ok((await page.evaluate(() => scrollY)) > 50, 'a vertical swipe on the figure still scrolls the page');
+    await page.evaluate(() => scrollTo(0, 0));
+    await figure.press('ArrowRight');
+    await changed('arrow key');
+    await page.getByRole('button', { name: 'Front', exact: true }).click();
+    await changed('Front button');
+    await page.getByRole('button', { name: 'Lean', exact: true }).click();
+    await changed('Lean');
+    await page.getByRole('button', { name: 'Female', exact: true }).click();
+    await changed('Female');
+    await page.getByRole('group', { name: 'Show muscles on the figure' }).getByRole('button', { name: 'Back' }).click();
+    await page.evaluate(() => scrollTo(0, 0));
+    await changed('muscle highlight');
+    await shot('36-direction-muscle');
+    // The viewer and figure stay on the device after the first visit.
+    await page.reload();
+    await page.getByText('Drag to turn').waitFor();
+    offline = true;
+    await context.setOffline(true);
+    await page.reload();
+    await page.getByRole('button', { name: 'Female', exact: true, pressed: true }).waitFor(); // remembered
+    await page.getByText('Drag to turn').waitFor();
+    offline = false;
+    await context.setOffline(false);
+    await page.reload();
+  });
+
+  await check('without 3D support the direction screen shows labelled pictures', async () => {
+    const p = await context.newPage();
+    p.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+    await p.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...a) { return /webgl/.test(type) ? null : get.call(this, type, ...a); };
+    });
+    await p.goto(`${APP}/progress/goal?d=athletic`);
+    await p.getByText('This device cannot show 3D, so these are pictures.').waitFor();
+    await p.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Back' }).click();
+    const img = p.getByRole('img', { name: 'female figure, Athletic, back view' });
+    await img.waitFor();
+    await p.waitForFunction(() => [...document.images].some((i) => i.alt.includes('back view') && i.naturalWidth > 300));
+    assert.equal(await p.getByRole('button', { name: 'Legs' }).count(), 0, 'no muscle buttons that do nothing');
+    await auditPage(p, 'direction pictures');
+    await p.screenshot({ path: `${OUT}37-direction-pictures.png` });
+    await p.close();
   });
 
   await check('goal projection shows ranges from six weeks of real logs', async () => {
@@ -711,7 +793,7 @@ try {
     await p.getByRole('button', { name: 'Sign in' }).click();
     await p.getByRole('heading', { name: /Sam/ }).waitFor();
     for (const goal of ['strength', 'muscle', 'fitness']) {
-      await p.goto(`${APP}/progress/goal?goal=${goal}`);
+      await p.goto(`${APP}/progress/goal/estimate?goal=${goal}`);
       await p.getByText('Possible outcomes in 12 weeks').waitFor();
       await p.getByText('Same habits').waitFor();
       await p.getByText(/estimates, not guaranteed results/).waitFor();
@@ -736,6 +818,21 @@ try {
         return over <= 1 ? '' : `${over}px: ` + [...document.querySelectorAll('main *, #root *')].filter((e) => e.getBoundingClientRect().right > w + 1).slice(0, 6).map((e) => `${e.tagName}.${String(e.getAttribute('class')).slice(0, 50)}`).join(' | ');
       });
       assert.equal(wide, '', `projection ${goal} fits 320px`);
+      await p.setViewportSize({ width: 390, height: 844 });
+    }
+    for (const d of ['balanced', 'lean', 'athletic', 'muscular', 'bulky', 'own']) {
+      await p.goto(`${APP}/progress/goal?d=${d}`);
+      await p.getByText('Drag to turn').waitFor();
+      await p.getByText('Estimate', { exact: true }).waitFor();
+      await p.getByText(/not a prediction of your body/).waitFor();
+      await p.getByText('About the 3D figures').click();
+      await settled(p, d);
+      await auditPage(p, `direction ${d}`);
+      await p.getByText('About the 3D figures').click();
+      await p.waitForTimeout(1200);
+      await p.setViewportSize({ width: 390, height: await p.evaluate(() => document.documentElement.scrollHeight) });
+      await p.waitForTimeout(300);
+      await p.screenshot({ path: `${OUT}38-direction-${d}.png` });
       await p.setViewportSize({ width: 390, height: 844 });
     }
     await other.close();
@@ -771,7 +868,7 @@ try {
   });
 
   await check('every screen: accessible, fits 320 px to tablet and landscape, links resolve', async () => {
-    const paths = ['/', '/workout', '/exercises', '/nutrition', '/nutrition/setup', '/nutrition/plan', '/nutrition/week', '/nutrition/scan', '/progress/body', '/progress/goal', '/progress', '/profile', '/recovery', '/journal', '/coach', '/comeback', '/report', '/achievements', '/timeline'];
+    const paths = ['/', '/workout', '/exercises', '/nutrition', '/nutrition/setup', '/nutrition/plan', '/nutrition/week', '/nutrition/scan', '/progress/body', '/progress/goal', '/progress/goal/estimate', '/progress', '/profile', '/recovery', '/journal', '/coach', '/comeback', '/report', '/achievements', '/timeline'];
     await page.goto(`${APP}/workout`);
     paths.push(await page.locator('a[href^="/workout/"]').first().getAttribute('href'));
     paths.push('/exercises/goblet-squat');

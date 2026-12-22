@@ -1,22 +1,22 @@
-// Progress › Goal projection: estimated ranges from the user's own logs. Never predicts body shape or muscle gain.
+// Progress › Goal projection › Full projection: estimated ranges from the user's own logs. Never predicts body shape or muscle gain.
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { Card, Chip, Header, SectionLabel, Spinner } from '../components/ui';
-import { Icon } from '../components/Icon';
+import { NotReady, Row } from '../components/projection';
 import { ProjectionChart, RankBars, type ProjectionPoint } from '../components/charts';
 import { MUSCLE_LABEL } from '../components/ExercisePicker';
 import { EXERCISE_BY_ID } from '../data/exercises';
 import { useActivePlan, useAllSets, useCheckins, useProfile, useSessions } from '../lib/hooks';
 import { latestWeight, useFoodRange, useWeights } from '../lib/nutrition';
-import { saveRows } from '../lib/repo';
 import { addDays, formatDayMonth, localDate } from '../lib/dates';
 import { toDisplay } from '../lib/units';
 import { targetsFor } from '../domain/nutrition';
 import {
-  FOCUS_LABEL, HORIZON_WEEKS, NEED, focusOf, projectGoals, projectionSuggestions,
-  type CountProjection, type FocusGoal, type LiftProjection, type Outcome, type Projection as Result
+  HORIZON_WEEKS, countRange, kgRange, projectGoals, projectionSuggestions, roundKg,
+  type CountProjection, type FocusGoal, type LiftProjection, type Projection as Result
 } from '../domain/projection';
+import { savedDirection } from '../domain/direction';
 import type { Units } from '../domain/types';
 
 const GOALS: { key: FocusGoal; label: string }[] = [
@@ -35,17 +35,6 @@ const SOURCES: Record<FocusGoal, { label: string; href: string }[]> = {
   ],
   fitness: [{ label: 'Physical activity guidelines (WHO, 2020)', href: 'https://bjsm.bmj.com/content/54/24/1451' }]
 };
-
-/** Rounds to whole units (halves for light weights), so a range never looks more exact than it is. */
-function round(kg: number, units: Units): number {
-  const v = toDisplay(kg, units);
-  return v < 30 ? Math.round(v * 2) / 2 : Math.round(v);
-}
-function kgRange(o: { low: number; high: number }, units: Units): string {
-  const [a, b] = [round(o.low, units), round(o.high, units)];
-  return a === b ? `About ${a} ${units}` : `${a}–${b} ${units}`;
-}
-const countRange = (o: Outcome) => (o.low === o.high ? String(o.low) : `${o.low}–${o.high}`);
 
 export default function Projection() {
   const { userId } = useAuth();
@@ -71,34 +60,21 @@ export default function Projection() {
   }, [profile, sessions, sets, checkins, plan, weights, food, today]);
 
   if (!profile || !data) return <Spinner />;
-  const saved = focusOf(profile.goals);
+  const saved = savedDirection(profile.goals).focus;
   const goal = GOALS.find((g) => g.key === params.get('goal'))?.key ?? saved;
-  const isGoal = profile.goals[0] === FOCUS_LABEL[goal];
   const { result, input } = data;
   const r = result.readiness;
   const ready = goal === 'strength' ? r.strengthReady : r.ready;
 
   return (
     <div className="pb-10">
-      <Header back="/progress" title="Goal projection" />
-      <div role="group" aria-label="Goal to explore" className="mx-6 grid grid-cols-3 rounded-full border border-hair bg-surface p-1">
+      <Header back="/progress/goal" title="Full projection" />
+      <div role="group" aria-label="What to project" className="mx-6 mb-4 grid grid-cols-3 rounded-full border border-hair bg-surface p-1">
         {GOALS.map((g) => (
           <button key={g.key} type="button" aria-pressed={goal === g.key} onClick={() => setParams({ goal: g.key }, { replace: true })}
             className={`h-10 rounded-full text-sm font-semibold ${goal === g.key ? 'bg-raised text-ink' : 'text-muted hover:text-ink'}`}>{g.label}</button>
         ))}
       </div>
-      <div className="mx-6 flex min-h-12 items-center justify-between gap-3 text-sm" aria-live="polite">
-        {isGoal ? (
-          <span className="flex items-center gap-2 text-muted"><Icon name="check" size={16} className="text-lime" />This is your goal</span>
-        ) : (
-          <>
-            <span className="text-muted">{profile.goals[0] ? `Your goal: ${profile.goals[0]}` : 'No goal set'}</span>
-            <button type="button" className="h-11 shrink-0 font-semibold text-lime"
-              onClick={() => saveRows('profiles', [{ ...profile, goals: [FOCUS_LABEL[goal], ...profile.goals.slice(1).filter((x) => x !== FOCUS_LABEL[goal])] }])}>Set as my goal</button>
-          </>
-        )}
-      </div>
-
       {!ready ? <NotReady result={result} goal={goal} />
         : goal === 'strength' ? <Strength lifts={result.lifts} units={profile.units} today={today} result={result} planned={input.plannedPerWeek} />
         : goal === 'muscle' ? <Muscle result={result} today={today} />
@@ -125,42 +101,6 @@ export default function Projection() {
         {goal === 'muscle' && ' FORME does not predict body shape.'}
       </p>
     </div>
-  );
-}
-
-function Bar({ value }: { value: number }) {
-  return <div className="mt-2 h-1.5 rounded-full bg-line" aria-hidden="true"><div className="h-1.5 rounded-full bg-lime" style={{ width: `${Math.min(100, Math.max(0, value * 100))}%` }} /></div>;
-}
-
-function Row({ label, value, share, note }: { label: string; value: string; share?: number; note?: ReactNode }) {
-  return (
-    <div>
-      <p className="flex items-baseline justify-between gap-3"><span>{label}</span><span className="tnum text-right font-semibold">{value}</span></p>
-      {share !== undefined && <Bar value={share} />}
-      {note && <p className="mt-1.5 text-xs text-muted">{note}</p>}
-    </div>
-  );
-}
-
-function NotReady({ result, goal }: { result: Result; goal: FocusGoal }) {
-  const r = result.readiness;
-  const gap = r.workouts > 0 && !r.recent;
-  return (
-    <Card as="section" className="mx-6 p-[18px]">
-      <h2 className="font-semibold">{gap ? 'Log a workout to restart your projection' : 'Your projection needs more workouts'}</h2>
-      <p className="mb-5 mt-1.5 text-sm text-muted">
-        {gap ? 'You have no workouts in the last 4 weeks. FORME uses recent logs only.' : 'FORME uses only what you log, so it waits until there is a pattern.'}
-      </p>
-      <div className="flex flex-col gap-4">
-        <Row label="Workouts" value={`${Math.min(r.workouts, NEED.workouts)} of ${NEED.workouts}`} share={r.workouts / NEED.workouts} />
-        <Row label="Weeks with a workout" value={`${Math.min(r.weeks, NEED.weeks)} of ${NEED.weeks}`} share={r.weeks / NEED.weeks} />
-        {goal === 'strength' && (
-          <Row label="Same weighted exercise" value={`${Math.min(r.sameExercise, NEED.sameExercise)} of ${NEED.sameExercise}`} share={r.sameExercise / NEED.sameExercise}
-            note="Log a weight and 12 reps or fewer. FORME cannot estimate strength from longer sets." />
-        )}
-      </div>
-      <Link to="/" className="mt-6 grid h-12 place-items-center rounded-full bg-lime font-semibold text-bg">Go to today</Link>
-    </Card>
   );
 }
 
@@ -228,7 +168,7 @@ function Strength({ lifts, units, today, result, planned }: { lifts: LiftProject
   const l = lifts.find((x) => x.exerciseId === chosen) ?? lifts[0]!;
   const name = EXERCISE_BY_ID.get(l.exerciseId)?.name ?? 'Exercise';
   const end = l.same[l.same.length - 1]!;
-  const now = `${round(l.nowKg, units)} ${units}`;
+  const now = `${roundKg(l.nowKg, units)} ${units}`;
   const t0 = today.getTime();
   const points: ProjectionPoint[] = [
     ...l.points.map((p) => ({ t: new Date(p.date).getTime(), full: `${formatDayMonth(new Date(p.date))}, from your logged sets`, value: toDisplay(p.kg, units) })),

@@ -1,3 +1,4 @@
+import { savedDirection } from '../domain/direction';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
@@ -54,7 +55,7 @@ export default function Progress() {
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-raised text-lime"><Icon name="chart" size={20} /></span>
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">Goal projection</span>
-            <span className="block text-sm text-muted">Estimates for the next 12 weeks</span>
+            <span className="block truncate text-sm text-muted">{savedDirection(profile.goals).chosen ? `Your direction: ${savedDirection(profile.goals).name}` : 'Choose a direction and see estimates'}</span>
           </span>
           <Icon name="next" size={18} className="text-muted" />
         </Link>
