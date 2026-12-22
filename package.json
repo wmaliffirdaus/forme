@@ -16,6 +16,7 @@
     "test:watch": "vitest",
     "test:db": "bash db-test/run.sh",
     "test:e2e": "node e2e/run.mjs",
+    "fit:figures": "node scripts/figures/run-fit.mjs",
     "gen:seed": "node scripts/gen-seed.ts",
     "gen:icons": "node scripts/gen-icons.mjs",
     "gen:headers": "node scripts/gen-headers.mjs"

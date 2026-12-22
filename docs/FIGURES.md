@@ -18,6 +18,24 @@ node scripts/figures/stills.mjs
 - `female.bin` and `male.bin` are gzip files: triangle lists, the balanced figure, four other shapes stored as differences, and seven muscle areas. `tests/direction.test.ts` checks them.
 - `stills/` holds front, side and back pictures for devices without WebGL 2.
 
+## Exercise demonstrations
+
+Each exercise page, the live workout card and the workout info sheet show the same kind of figure doing the exercise (`src/demo3d/`). Phones without WebGL 2 get the 2D version in `src/demo/`.
+
+- `body.ts` turns a pose into bone positions (arms, legs, hands, grip). `moves.ts` has one pose function per exercise, and also the poses for its common mistakes. `gear.ts` builds the equipment. `stage.ts` draws everything with three.js.
+- `content.ts` has the mistakes and a camera for each set-up step. The set-up text is in `src/demo/specs.ts` and `more.ts`, and the muscles are in `src/demo/muscles.ts`, shared with the 2D version.
+- `scripts/figures/contacts.ts` lists where the body must touch or clear the equipment. `fit.ts` finds small offsets that make both figures meet those points and writes `fit.json`. `tests/demo3d.test.ts` checks the result, the joint limits and the reach for all 40 exercises.
+- `stage-*.js`, `three-*.js` and the `.bin` files are not in the first download. The service worker keeps them after a demonstration first opens.
+
+After you change a pose, a contact or the equipment, run the fit again. It must print "every contact is within tolerance".
+
+```
+python3 -I scripts/figures/rig.py /tmp/anny/x   # only when the body itself changes
+npm run fit:figures
+```
+
+The movements follow common coaching guidance. A coach or physiotherapist has not reviewed them.
+
 ## Rules
 
 - Figures are clothed adults with one neutral look. Do not add before/after pairs, scores or comparisons with the user.

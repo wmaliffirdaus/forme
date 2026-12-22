@@ -165,7 +165,8 @@ export default function LiveGym() {
 
   if (session === undefined || !profile || !sets || !plan || position === null) return <Spinner label="Opening your workout" />;
   if (!session || session.deleted_at) return <Navigate to="/" replace />;
-  if (session.status !== 'in_progress') return <Navigate to={`/progress/session/${session.id}`} replace />;
+  // While finishing or discarding, those handlers choose the next screen.
+  if (session.status !== 'in_progress') return busy ? null : <Navigate to={`/progress/session/${session.id}`} replace />;
 
   const totalSets = sets.length;
   const plannedSets = plan.reduce((t, p, i) => t + (p.skipped ? setsAt(i).length : Math.max(p.sets, setsAt(i).length)), 0);
@@ -278,7 +279,7 @@ export default function LiveGym() {
             {showDemo ? (
               <div className="mt-4">
                 <Suspense fallback={<div className="aspect-[8/5] w-full rounded-[14px] bg-bg" />}>
-                  <LiveDemo slug={exercise.slug}
+                  <LiveDemo exercise={exercise}
                     aside={<button type="button" onClick={() => setShowDemo(false)} className="min-h-10 shrink-0 px-1 text-sm text-muted">Hide</button>} />
                 </Suspense>
               </div>

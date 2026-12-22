@@ -540,11 +540,10 @@ export const MORE: Demo[] = [
     tempo: tempo('Push the hips back', 2, 0.3, 'Drive the hips forward', 1.3, 0.6),
     positions: { start: 'Standing tall, bar at the thighs', finish: 'Hips back, bar below the knees, back flat' },
     setup: steps(
-      ['Position', 'Stand tall holding the bar at hip height, feet hip width.'],
-      ['Hands', 'Overhand grip just outside the thighs, arms straight.'],
-      ['Feet', 'Weight on the middle of the foot; knees softly bent and staying in place.'],
-      ['Movement', 'Push your hips back and slide the bar down your thighs, back flat. Stand up by driving the hips forward.'],
-      ['Range', 'Lower until you feel a strong stretch in the hamstrings (usually just below the knee) while the back stays flat.']
+      ['Feet', 'Hip width apart, with your weight over the middle of each foot.'],
+      ['Hands', 'Hold the bar just outside your thighs, palms facing you and arms straight.'],
+      ['Knees', 'Bend them a little, then keep them almost still.'],
+      ['At the bottom', 'Keep the bar close to your legs and your back flat. Stop when your hamstrings feel stretched.']
     ),
     views: [{
       label: 'Side', trace: 'wrist',

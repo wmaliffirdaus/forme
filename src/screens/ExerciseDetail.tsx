@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { Card, Header, Notice, SectionLabel, Spinner } from '../components/ui';
@@ -9,6 +9,8 @@ import { bestSet, previousPerformance, summariseSets } from '../domain/history';
 import { formatDayMonth } from '../lib/dates';
 import { formatWeight } from '../lib/units';
 import { ExerciseDemo } from '../demo/ExerciseDemo';
+import { Demo3D } from '../demo3d/Demo3D';
+import { hasWebGL } from '../lib/webgl';
 import { MuscleMap } from '../demo/MuscleMap';
 import { demoFor } from '../demo/specs';
 import { musclesFor } from '../demo/muscles';
@@ -20,6 +22,9 @@ export default function ExerciseDetail() {
   const sessions = useSessions();
   const sets = useAllSets();
   const exercise = EXERCISE_BY_SLUG.get(slug);
+
+  const [flat, setFlat] = useState(() => !hasWebGL());
+  const toFlat = useCallback(() => setFlat(true), []);
 
   const mine = useMemo(() => {
     if (!exercise || !sessions || !sets) return null;
@@ -33,6 +38,7 @@ export default function ExerciseDetail() {
   if (!profile || !mine) return <Spinner />;
   const units = profile.units;
   const demo = demoFor(exercise.slug);
+  const moving = demo && !flat;
   const alternatives = exercise.alternatives.map((s) => EXERCISE_BY_SLUG.get(s)).filter((e) => !!e);
 
   return (
@@ -50,29 +56,36 @@ export default function ExerciseDetail() {
         )}
       </div>
 
-      <SectionLabel>Muscles worked</SectionLabel>
-      <div className="px-6">
-        <Card className="px-4 pb-5 pt-4">
-          <MuscleMap use={musclesFor(exercise.slug)} />
-        </Card>
-      </div>
-
-      {demo && (
+      {/* The 3D demonstration has its own muscles, set-up and mistakes. Without 3D they are shown below. */}
+      {moving ? (
+        <div className="mt-5 px-6"><Demo3D key={slug} demo={demo} exercise={exercise} onFlat={toFlat} /></div>
+      ) : (
         <>
-          <SectionLabel>How it moves</SectionLabel>
+          <SectionLabel>Muscles worked</SectionLabel>
           <div className="px-6">
-            <ExerciseDemo demo={demo} compact />
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <Card className="p-4">
-                <p className="text-xs uppercase tracking-[0.12em] text-muted">Start</p>
-                <p className="mt-1 text-sm">{demo.positions.start}</p>
-              </Card>
-              <Card className="p-4">
-                <p className="text-xs uppercase tracking-[0.12em] text-lime">Finish</p>
-                <p className="mt-1 text-sm">{demo.positions.finish}</p>
-              </Card>
-            </div>
+            <Card className="px-4 pb-5 pt-4">
+              <MuscleMap use={musclesFor(exercise.slug)} />
+            </Card>
           </div>
+
+          {demo && (
+            <>
+              <SectionLabel>How it moves</SectionLabel>
+              <div className="px-6">
+                <ExerciseDemo demo={demo} compact />
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <Card className="p-4">
+                    <p className="text-xs uppercase tracking-[0.12em] text-muted">Start</p>
+                    <p className="mt-1 text-sm">{demo.positions.start}</p>
+                  </Card>
+                  <Card className="p-4">
+                    <p className="text-xs uppercase tracking-[0.12em] text-lime">Finish</p>
+                    <p className="mt-1 text-sm">{demo.positions.finish}</p>
+                  </Card>
+                </div>
+              </div>
+            </>
+          )}
         </>
       )}
 
@@ -88,6 +101,7 @@ export default function ExerciseDetail() {
         </Card>
       </div>
 
+      {moving ? null : <>
       <SectionLabel>{demo ? 'How to set up and move' : 'How to do it'}</SectionLabel>
       <ol className="flex flex-col gap-3 px-6">
         {(demo ? demo.setup : exercise.steps.map((text) => ({ title: '', text }))).map((s, i) => (
@@ -100,16 +114,19 @@ export default function ExerciseDetail() {
           </li>
         ))}
       </ol>
+      </>}
 
       <SectionLabel>Key cues</SectionLabel>
       <ul className="flex list-disc flex-col gap-2 px-6 pl-11 text-[15px]">
         {exercise.cues.map((c) => <li key={c}>{c}</li>)}
       </ul>
 
+      {moving ? null : <>
       <SectionLabel>Common mistakes</SectionLabel>
       <ul className="flex list-disc flex-col gap-2 px-6 pl-11 text-[15px] text-muted">
         {exercise.mistakes.map((c) => <li key={c}>{c}</li>)}
       </ul>
+      </>}
 
       <div className="mt-6 px-6">
         <Notice>Stop if you feel sharp or unusual pain, and choose an alternative instead.</Notice>

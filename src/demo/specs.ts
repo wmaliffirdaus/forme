@@ -69,11 +69,10 @@ const BASE: Demo[] = [
     tempo: { out: { label: 'Sit down between your heels', seconds: 2 }, hold: 0.4, back: { label: 'Drive up through the whole foot', seconds: 1.3 }, rest: 0.8 },
     positions: { start: 'Standing tall, dumbbell at the chest', finish: 'Thighs about parallel, heels down' },
     setup: [
-      { title: 'Position', text: 'Stand with feet shoulder width apart, toes turned out slightly.' },
-      { title: 'Hands', text: 'Cup the top end of one dumbbell with both hands, held upright against your chest.' },
-      { title: 'Feet', text: 'Whole foot on the floor. Weight over the middle of the foot, heels never lift.' },
-      { title: 'Movement', text: 'Hips go down and slightly back while the knees travel forward over the toes. Chest stays tall.' },
-      { title: 'Range', text: 'Lower until your thighs are about parallel to the floor, or as deep as you can with heels down and a flat back.' }
+      { title: 'Feet', text: 'Shoulder width apart, toes turned out a little. Keep your whole foot on the floor.' },
+      { title: 'Hands', text: 'Hold one dumbbell upright. Cup the top end with both palms.' },
+      { title: 'Upper body', text: 'Keep the dumbbell against your chest and your elbows down.' },
+      { title: 'At the bottom', text: 'Knees point the same way as your toes. Go only as deep as your heels stay down.' }
     ],
     views: [
       {
@@ -99,11 +98,10 @@ const BASE: Demo[] = [
     tempo: { out: { label: 'Lower the dumbbells to chest level', seconds: 2 }, hold: 0.3, back: { label: 'Press up over the chest', seconds: 1.2 }, rest: 0.7 },
     positions: { start: 'Arms straight above the chest', finish: 'Dumbbells beside the chest, elbows just below the bench' },
     setup: [
-      { title: 'Position', text: 'Lie on a flat bench with head, upper back and hips on the pad. Shoulder blades pulled back and down.' },
-      { title: 'Hands', text: 'Hold the dumbbells with palms facing your feet, wrists straight and stacked over the elbows.' },
-      { title: 'Feet', text: 'Feet flat on the floor, a little wider than the hips, knees bent at about 90°.' },
-      { title: 'Movement', text: 'Lower the dumbbells down and slightly out, elbows about 45° from your body, then press back up and slightly in.' },
-      { title: 'Range', text: 'Stop when the dumbbells are level with your chest and your elbows are just below the bench.' }
+      { title: 'Bench', text: 'Lie with your head, upper back and hips on the pad.' },
+      { title: 'Feet', text: 'Flat on the floor, a little wider than your hips.' },
+      { title: 'Hands', text: 'Close your thumb around the handle. Keep your wrist straight.' },
+      { title: 'At the bottom', text: 'Elbows about 45 to 60° from your body, with each wrist above its elbow.' }
     ],
     views: [
       {
@@ -126,11 +124,11 @@ const BASE: Demo[] = [
     tempo: { out: { label: 'Pull elbows down to your ribs', seconds: 1.2 }, hold: 0.4, back: { label: 'Let the bar rise with control', seconds: 2 }, rest: 0.6 },
     positions: { start: 'Arms long overhead, thighs locked under the pad', finish: 'Bar at the upper chest, elbows by your ribs' },
     setup: [
-      { title: 'Seat', text: 'Sit facing the machine. Set the thigh pad so it presses down on your thighs and stops you lifting off the seat.' },
-      { title: 'Hands', text: 'Stand to take the bar, grip it slightly wider than your shoulders with palms facing away, then sit down with it.' },
-      { title: 'Feet', text: 'Feet flat on the floor, knees at about 90°, thighs tucked under the pad.' },
-      { title: 'Movement', text: 'Lean back only slightly (10–15°). Pull the bar down in front of your face to the upper chest, driving the elbows down and back.' },
-      { title: 'Range', text: 'Top: arms almost straight, shoulders stretched. Bottom: bar near the collarbone. Never behind the neck.' }
+      { title: 'Seat', text: 'Sit facing the machine with your feet flat on the floor.' },
+      { title: 'Thigh pad', text: 'Move the pad down until it rests on your thighs. It stops you from lifting off the seat.' },
+      { title: 'Hands', text: 'Hold the bar a little wider than your shoulders, palms facing away from you.' },
+      { title: 'At the bottom', text: 'Bring the bar to your upper chest and lean back only 10 to 15°.' },
+      { title: 'Weights', text: 'The lifted plates move up as you pull. Lower them without letting them drop.' }
     ],
     views: [
       {

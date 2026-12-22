@@ -122,7 +122,8 @@ await context.addInitScript(() => {
   document.addEventListener('securitypolicyviolation', (e) => console.error('[csp]', e.violatedDirective, e.blockedURI));
 });
 page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
-page.on('console', (m) => m.type() === 'error' && !/internetdisconnected|Failed to fetch|ERR_INTERNET/i.test(m.text()) && !(/status of 404/.test(m.text()) && /delete-account/.test(m.location().url ?? '')) && errors.push(`${m.text()} @ ${JSON.stringify(m.location())} ${m.args().length}`));
+const logConsole = (m) => m.type() === 'error' && !/internetdisconnected|Failed to fetch|ERR_INTERNET/i.test(m.text()) && !(/status of 404/.test(m.text()) && /delete-account/.test(m.location().url ?? '')) && errors.push(`check ${step}: ${m.text()} @ ${JSON.stringify(m.location())} ${m.args().length}`);
+page.on('console', logConsole);
 
 let step = 0;
 async function check(name, fn) {
@@ -131,7 +132,7 @@ async function check(name, fn) {
   await fn();
   console.log('ok');
 }
-const shot = (name) => page.screenshot({ path: `${OUT}${name}.png` });
+const shot = (name, p = page) => p.screenshot({ path: `${OUT}${name}.png` });
 const waitFor = async (pred, ms = 10000) => {
   const end = Date.now() + ms;
   while (Date.now() < end) {
@@ -274,18 +275,43 @@ try {
     await page.getByPlaceholder('Search exercises').fill('goblet');
     await page.getByRole('button', { name: /Goblet squat/ }).click();
     await page.getByRole('heading', { name: 'Goblet squat' }).waitFor();
-    await page.getByText('How to set up and move').waitFor();
-    // Muscle map: main muscles listed, tapping one names it.
-    await page.getByRole('img', { name: /Muscle map, front view\. Main: Quadriceps, Glutes/ }).waitFor();
-    await page.getByRole('button', { name: /^Glutes/ }).click();
-    await page.getByText('Gluteus maximus · Main muscle').waitFor();
-    await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Back', exact: true }).waitFor();
-    // Demonstration player: pause, jump to the finish position, replay.
-    const player = page.getByRole('img', { name: /Animated demonstration, side view/ });
-    await player.waitFor();
+    // The 3D demonstration plays, turns, and stops where asked.
+    const figure = page.getByRole('img', { name: /Animated 3D demonstration of Goblet squat/ });
+    await figure.waitFor();
+    const slider = page.getByRole('slider', { name: 'Move through the exercise' });
+    const place = await slider.inputValue();
+    await waitFor(async () => (await slider.inputValue()) !== place);
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await page.getByRole('img', { name: /Finish position/ }).waitFor();
-    await page.getByRole('button', { name: 'Replay from the start' }).click();
+    assert.equal(await slider.inputValue(), '1000');
+    const look = async () => { await page.waitForTimeout(1300); return (await figure.screenshot()).toString('base64'); };
+    const seen = [await look()];
+    const changed = async (what) => { const now = await look(); assert.ok(!seen.includes(now), `${what} changes the figure`); seen.push(now); };
+    await figure.press('ArrowRight');
+    await changed('arrow key');
+    await page.getByRole('group', { name: 'Camera angle' }).getByRole('button', { name: 'Side' }).click();
+    await changed('Side camera');
+    await page.getByRole('button', { name: 'Female figure' }).click();
+    await changed('female figure');
+    await page.getByRole('button', { name: 'Male figure', exact: true }).click();
+    await page.getByRole('button', { name: 'Muscles', exact: true }).click();
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
+    await changed('muscle colours');
+    await page.getByRole('button', { name: /^Glutes/ }).click();
+    await changed('one muscle');
+    await auditPage(page, 'exercise muscles');
+    await page.getByRole('button', { name: 'Set-up', exact: true }).click();
+    await page.getByRole('button', { name: /^Hands/ }).click();
+    await changed('set-up step');
+    await auditPage(page, 'exercise set-up');
+    await page.getByRole('button', { name: 'Mistakes', exact: true }).click();
+    await page.getByText('Push your knees out over your toes.').waitFor();
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
+    await changed('mistake');
+    await page.getByRole('button', { name: 'Correct form' }).click();
+    await changed('correct form');
+    await auditPage(page, 'exercise mistakes');
+    await page.getByRole('button', { name: 'Movement', exact: true }).click();
     await page.getByRole('button', { name: 'Pause' }).waitFor();
     await shot('06-exercise');
     await page.getByRole('button', { name: 'Back', exact: true }).first().click();
@@ -300,19 +326,19 @@ try {
     await page.getByText('Set 1 of 2').waitFor(); // week 1 of a comeback plan: 2 sets
     // The card itself plays the movement while you log; it can be hidden and brought back.
     const card = page.getByRole('region', { name: 'Current exercise' });
-    await card.getByRole('img', { name: /Animated demonstration/ }).waitFor();
+    await card.getByRole('img', { name: /Animated 3D demonstration/ }).waitFor();
     await card.getByRole('button', { name: 'Pause demonstration' }).click();
     await card.getByRole('button', { name: 'Play demonstration' }).waitFor();
     await card.getByRole('button', { name: 'Hide', exact: true }).click();
     await card.getByRole('button', { name: 'Show demo' }).click();
-    await card.getByRole('img', { name: /Animated demonstration/ }).waitFor();
+    await card.getByRole('img', { name: /Animated 3D demonstration/ }).waitFor();
     // The (i) button shows the demonstration, muscles and steps mid-workout.
     await page.getByRole('button', { name: 'How to do this exercise' }).click();
     const info = page.getByRole('dialog');
-    await info.getByRole('img', { name: /Animated demonstration/ }).waitFor();
-    await info.getByRole('img', { name: /Muscle map/ }).waitFor();
-    await info.getByRole('button', { name: 'Replay from the start' }).click();
-    await info.getByText('How to do it').waitFor();
+    await info.getByRole('img', { name: /Animated 3D demonstration/ }).waitFor();
+    await info.getByRole('button', { name: 'Set-up', exact: true }).click();
+    await info.getByText('Set up in this order').waitFor();
+    await info.getByText('Key cues').waitFor();
     await shot('07-live-info');
     await info.getByRole('button', { name: 'Close' }).click();
     await page.getByRole('button', { name: 'Increase Weight' }).click();
@@ -342,6 +368,7 @@ try {
     await page.reload().catch(() => {}); // app shell comes from the service worker
     await page.getByText(/2\/10 sets/).waitFor({ timeout: 15000 });
     await page.getByRole('button', { name: /Goblet squat 2\/2/ }).waitFor();
+    await page.getByRole('img', { name: /Animated 3D demonstration/ }).waitFor(); // the figure is kept from the first visit
     await page.getByRole('timer', { name: 'Rest timer' }).waitFor(); // the rest timer survives a reload
     await shot('08-offline');
   });
@@ -760,6 +787,44 @@ try {
     await p.close();
   });
 
+  await check('without 3D support the exercise page and workout info show the 2D version', async () => {
+    const p = await context.newPage();
+    p.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+    await p.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...a) { return /webgl/.test(type) ? null : get.call(this, type, ...a); };
+    });
+    await p.goto(`${APP}/exercises/goblet-squat`);
+    await p.getByText('How to set up and move').waitFor();
+    // Muscle map: main muscles listed, tapping one names it.
+    await p.getByRole('img', { name: /Muscle map, front view\. Main: Quadriceps, Glutes/ }).waitFor();
+    await p.getByRole('button', { name: /^Glutes/ }).click();
+    await p.getByText('Gluteus maximus · Main muscle').waitFor();
+    // Demonstration player: jump to the finish position, replay.
+    await p.getByRole('img', { name: /Animated demonstration, side view/ }).waitFor();
+    await p.getByRole('button', { name: 'Finish', exact: true }).click();
+    await p.getByRole('img', { name: /Finish position/ }).waitFor();
+    await p.getByRole('button', { name: 'Replay from the start' }).click();
+    await p.getByRole('button', { name: 'Pause' }).waitFor();
+    await p.getByText('Common mistakes').waitFor();
+    await auditPage(p, 'exercise without 3D');
+    await p.close();
+  });
+
+  await check('a 3D demonstration works offline once it has been opened', async () => {
+    await page.goto(`${APP}/exercises/lat-pulldown`);
+    await page.getByRole('group', { name: 'Camera angle' }).waitFor();
+    await page.reload();
+    await page.getByRole('group', { name: 'Camera angle' }).waitFor();
+    offline = true;
+    await context.setOffline(true);
+    await page.goto(`${APP}/exercises/hip-thrust`);
+    await page.getByRole('group', { name: 'Camera angle' }).waitFor();
+    offline = false;
+    await context.setOffline(false);
+    await page.reload();
+  });
+
   await check('goal projection shows ranges from six weeks of real logs', async () => {
     // A separate device with a longer history; the server rows are restored afterwards.
     firstDeviceOffline = true; // the first device must not download these rows
@@ -878,23 +943,28 @@ try {
     await page.getByRole('tab', { name: 'History' }).click();
     paths.push(await page.locator('a[href^="/progress/session/"]').first().getAttribute('href'));
     const sizes = [[390, 844], [320, 568], [768, 1024], [844, 390]];
-    for (const [width, height] of sizes) {
-      await page.setViewportSize({ width, height });
+    // One tab per size, side by side.
+    const results = await Promise.allSettled(sizes.map(async ([width, height]) => {
+      const p = await context.newPage();
+      p.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+      p.on('console', logConsole);
+      await p.setViewportSize({ width, height });
       for (const path of paths) {
-        await page.goto(`${APP}${path}`);
-        await settled(page, `${path} at ${width}px`);
-        assert.ok((await page.locator('h1, h2, [role="heading"]').count()) > 0, `${path} shows content`);
-        assert.ok(!(await page.getByRole('alert').filter({ hasText: /Something went wrong|couldn't load/ }).count()), `${path} renders`);
-        if (width === 390) await auditPage(page, path);
+        await p.goto(`${APP}${path}`);
+        await settled(p, `${path} at ${width}px`);
+        await p.locator('h1, h2, [role="heading"]').first().waitFor({ timeout: 10000 }).catch(() => { throw new Error(`${path} shows no content`); });
+        assert.ok(!(await p.getByRole('alert').filter({ hasText: /Something went wrong|couldn't load/ }).count()), `${path} renders`);
+        if (width === 390) await auditPage(p, path);
         else {
-          const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          const wide = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           assert.ok(wide <= 1, `${path} at ${width}px overflows by ${wide}px`);
         }
       }
-      if (width === 320) { await page.goto(APP); await settled(page, 'home'); await shot('24-home-320'); }
-      if (width === 768) { await page.goto(`${APP}/progress`); await settled(page, 'progress'); await shot('25-progress-768'); }
-      if (width === 844) { await page.goto(`${APP}/coach`); await settled(page, 'coach'); await shot('26-coach-landscape'); }
-    }
+      const extra = { 320: ['/', '24-home-320'], 768: ['/progress', '25-progress-768'], 844: ['/coach', '26-coach-landscape'] }[width];
+      if (extra) { await p.goto(`${APP}${extra[0]}`); await settled(p, extra[0]); await shot(extra[1], p); }
+      await p.close();
+    }));
+    for (const r of results) if (r.status === 'rejected') throw r.reason;
     await page.setViewportSize({ width: 390, height: 844 });
     assert.deepEqual([...linkProblems], [], 'internal links point at real screens');
   });

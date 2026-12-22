@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { REGIONS, type Region, type Shape } from '../domain/direction';
 import type { Sex } from '../domain/types';
+import { hasWebGL } from '../lib/webgl';
 import { loadFigure } from './data';
 import type { Viewer } from './viewer';
 
@@ -11,10 +12,6 @@ const BEHIND: Region[] = ['Back', 'Glutes'];
 const FACING: Region[] = ['Chest', 'Core'];
 
 export type FigureState = 'loading' | 'ready' | 'pictures' | 'failed';
-
-function hasWebGL(): boolean {
-  try { return typeof DecompressionStream !== 'undefined' && !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
-}
 
 /** One finger or the mouse turns, two fingers zoom, arrow keys turn. Vertical swipes still scroll the page. */
 function controls(el: HTMLElement, v: Viewer, used: () => void): () => void {

@@ -11,6 +11,7 @@ export default defineConfig(({ mode }) => ({
   preview: {
     headers: securityHeaders({ supabase: loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_URL || process.env.VITE_SUPABASE_URL, production: false })
   },
+  build: { rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }] } } } },
   plugins: [
     react(),
     tailwindcss(),
@@ -46,13 +47,16 @@ export default defineConfig(({ mode }) => ({
         // App shell only. Supabase requests are never cached by the service
         // worker: offline data comes from IndexedDB, not from stale HTTP.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        // The 3D viewer and figures (about 0.4 MB) download when the direction
-        // screen first opens, then stay on the device for offline use.
-        globIgnores: ['**/viewer-*.js'],
+        // The 3D code and figures (under 1 MB) download when a 3D figure
+        // first opens, then stay on the device for offline use.
+        // Take charge on the first visit, so a figure opened then is kept too.
+        // Updates still wait for the user's tap.
+        clientsClaim: true,
+        globIgnores: ['**/{viewer,stage,three}-*.js'],
         runtimeCaching: [{
-          urlPattern: /\/assets\/(viewer-[^/]+\.js|[^/]+\.(bin|webp))$/,
+          urlPattern: /\/assets\/((viewer|stage|three)-[^/]+\.js|[^/]+\.(bin|webp))$/,
           handler: 'CacheFirst',
-          options: { cacheName: 'figures', expiration: { maxEntries: 16 }, cacheableResponse: { statuses: [200] } }
+          options: { cacheName: 'figures', expiration: { maxEntries: 24 }, cacheableResponse: { statuses: [200] } }
         }],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/auth\//]
