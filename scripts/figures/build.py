@@ -44,12 +44,14 @@ def smooth(P,idx,nb,n):
     for _ in range(n):P[idx]=.5*P[idx]+.5*np.array([P[nb[i]].mean(0) for i in idx])
     return P
 GOALS={'balanced':(.42,.6),'lean':(.72,.52),'athletic':(.88,.68),'muscular':(1,.79),'bulky':(.92,.98)}
+CUP=.5  # A moderate, natural adult bust for the female figure, the same setting in every direction.
 def shape(sex,m,w):
     P=V.copy()
     for r in('african','asian','caucasian'):P+=target(f'{r}-{sex}-young')/3
     for mk,mv in tri(m).items():
         for wk,wv in tri(w).items():
             if mv*wv>0:P+=mv*wv*target(f'universal-{sex}-young-{mk}muscle-{wk}weight')
+            if mv*wv>0 and sex=='female':P+=CUP*mv*wv*target(f'../breast/female-young-{mk}muscle-{wk}weight-maxcup-averagefirmness')
     return pose(P)
 def normals(P,t):
     n=np.zeros_like(P);fn=np.cross(P[t[:,1]]-P[t[:,0]],P[t[:,2]]-P[t[:,0]])
@@ -62,17 +64,18 @@ def ringnb(fs):
         for a,b in zip(f,f[1:]+f[:1]):e.setdefault(a,set()).add(b);e.setdefault(b,set()).add(a)
     return {k:list(v) for k,v in e.items()}
 NBB=ringnb(F['body']);NBT=ringnb(F['helper-tights'])
-FEM=shape('female',.42,.6);BV=np.array(sorted(NBB));TV=np.array(sorted(NBT));PLAIN=[]
+FEM=shape('female',.42,.6);BV=np.array(sorted(NBB));TV=np.array(sorted(NBT));PLAIN={'female':[],'male':[]}
 shy=joint(FEM,'joint-l-shoulder')[1]
 for side in(1,-1):
     c=BV[(FEM[BV,0]*side>.3)&(FEM[BV,0]*side<1.6)&(FEM[BV,1]<shy-.8)&(FEM[BV,1]>shy-3)];apex=FEM[c[FEM[c,2].argmax()]]
-    PLAIN+=[(vs[np.linalg.norm(FEM[vs]-apex,axis=1)<r],nb) for vs,nb,r in((BV,NBB,.42),(TV,NBT,.55))]
-def plain(P):
-    for idx,nb in PLAIN:P=smooth(P,idx,nb,60)
+    for sex,rb,rt,n in(('female',.3,.42,16),('male',.42,.55,60)):
+        PLAIN[sex]+=[(vs[np.linalg.norm(FEM[vs]-apex,axis=1)<r],nb,n) for vs,nb,r in((BV,NBB,rb),(TV,NBT,rt))]
+def plain(P,sex):
+    for idx,nb,n in PLAIN[sex]:P=smooth(P,idx,nb,n)
     return P
 armW=sum(W[b] for s in'LR' for b in under('upperarm01.'+s))/tot
 for sex in('female','male'):
-    S={k:plain(shape(sex,*v)) for k,v in GOALS.items()}
+    S={k:plain(shape(sex,*v),sex) for k,v in GOALS.items()}
     B=S['balanced'];J=lambda n:joint(B,n)
     hip=J('joint-l-upper-leg')[1]
     knee=J('joint-l-knee')[1];sh=J('joint-l-shoulder')[1];neck=J('joint-neck')[1]
@@ -88,7 +91,7 @@ for sex in('female','male'):
     sx_=abs(J('joint-l-shoulder')[0]);R0=B[bi];ax=np.abs(R0[:,0]);yy=R0[:,1];hem=knee+(hip-knee)*.48
     fz=J('joint-l-shoulder')[2]-.12
     drop=np.where(R0[:,2]>fz,.55,-.05);nl=sh-drop+(ax/(sx_*.43))**4*.9
-    up=np.clip((yy-(sh-1.5))/1.9,0,1);edge=np.where(yy>sh-1.5,(sx_+.2)*(1-np.sqrt(up))+sx_*.66*np.sqrt(up),99)
+    up=np.clip((yy-(sh-1.05))/1.45,0,1);edge=np.where(yy>sh-1.05,(sx_+.2)*(1-np.sqrt(up))+sx_*.66*np.sqrt(up),99)
     inside=np.minimum(np.minimum(yy-hem,nl-yy),edge-ax);sel=(inside>-.05)&(armW[bi]<.6);cov=np.array(bi)[sel];fade=np.clip((inside[sel]+.05)/.12,0,1)
     out={};bt_=tris(F['body'])
     for k,P in S.items():

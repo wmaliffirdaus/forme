@@ -14,7 +14,7 @@ python3 scripts/figures/build.py /tmp/anny/x   # needs numpy
 node scripts/figures/stills.mjs
 ```
 
-- `build.py` mixes the adult shapes, poses the body, adds training clothes, removes chest detail, and stops with an error if covered skin sits above the fabric.
+- `build.py` mixes the adult shapes, poses the body, adds training clothes, gives the female figure a moderate natural bust, keeps the chest free of surface detail, and stops with an error if covered skin sits above the fabric.
 - `female.bin` and `male.bin` are gzip files: triangle lists, the balanced figure, four other shapes stored as differences, and seven muscle areas. `tests/direction.test.ts` checks them.
 - `stills/` holds front, side and back pictures for devices without WebGL 2.
 

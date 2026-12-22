@@ -65,11 +65,11 @@ function material(meta: FigureData['meta'], wear: boolean) {
         float hem = uJoints.w + (uJoints.z - uJoints.w) * .48;
         ${wear ? `
         float waist = uJoints.z + .105;
-        float up = clamp((vRest.y - (shoulder - .15)) / .19, 0., 1.);
+        float up = clamp((vRest.y - (shoulder - .105)) / .145, 0., 1.);
         float drop = mix(-.005, .055, smoothstep(uFront - .012, uFront + .012, vRest.z));
         float neckline = shoulder - drop + pow(ax / (uJoints.x * .43), 4.) * .09;
         if (vRest.y < hem || vRest.y > neckline) discard;
-        if (vRest.y > shoulder - .15 && ax > mix(uJoints.x + .02, uJoints.x * .66, sqrt(up))) discard;
+        if (vRest.y > shoulder - .105 && ax > mix(uJoints.x + .02, uJoints.x * .66, sqrt(up))) discard;
         if (vRest.y < waist) diffuseColor.rgb *= .62;
         if (abs(vRest.y - waist) < .0025 || abs(vRest.y - hem) < .003) diffuseColor.rgb *= .56;` : `
         if (vRest.y > hem + .012 && vRest.y < shoulder - .2 && ax < uJoints.x * 1.02) diffuseColor.rgb = vec3(.016);`}
